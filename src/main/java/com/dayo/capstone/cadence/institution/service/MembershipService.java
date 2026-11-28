@@ -124,8 +124,10 @@ public class MembershipService {
         membershipRepository.delete(membership);
         auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.DELETE,
                 "Membership", membership.getPublicId());
+        // The membership's own institution: the one passed in can be a detached
+        // proxy (from the signed-in user) that can't load its fields here.
         log.info("Membership removed: userPublicId={}, institutionPublicId={}, by={}",
-                target.getPublicId(), institution.getPublicId(), caller.getPublicId());
+                target.getPublicId(), membership.getInstitution().getPublicId(), caller.getPublicId());
     }
 
     /** Whether removing this user's ownership anywhere would orphan an institution. */
