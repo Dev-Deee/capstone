@@ -115,6 +115,11 @@ class AssignmentAttachmentAndScheduleTest extends IntegrationTestBase {
         assertThat(second.text("attachmentName")).isEqualTo("brief-v2.pdf");
         verify(fileStorage).delete("https://files.test/brief.pdf");
 
+        // Students never see drafts; once it's published they see the brief.
+        assertThat(get("/api/assignments/" + draft.getPublicId(), login(student)).status()).isEqualTo(404);
+        Assignment published = assignmentRepository.findById(draft.getId()).orElseThrow();
+        published.setStatus(AssignmentStatus.OPEN);
+        assignmentRepository.save(published);
         assertThat(get("/api/assignments/" + draft.getPublicId(), login(student)).text("attachmentUrl"))
                 .isEqualTo("https://files.test/brief-v2.pdf");
 
