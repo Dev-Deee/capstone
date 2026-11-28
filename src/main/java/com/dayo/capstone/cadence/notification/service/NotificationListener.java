@@ -1,8 +1,10 @@
 package com.dayo.capstone.cadence.notification.service;
 
+import com.dayo.capstone.cadence.common.event.AnnouncementPostedEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentDueSoonEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentOverdueEvent;
 import com.dayo.capstone.cadence.common.event.AttendanceOverriddenEvent;
+import com.dayo.capstone.cadence.common.event.NewMessageEvent;
 import com.dayo.capstone.cadence.common.event.CoursePublishedEvent;
 import com.dayo.capstone.cadence.common.event.GradesReleasedEvent;
 import com.dayo.capstone.cadence.common.event.SubmissionSentBackEvent;
@@ -153,6 +155,30 @@ public class NotificationListener {
                 work + " waiting for your review across " + e.assignments()
                         + (e.assignments() == 1 ? " assignment." : " assignments."),
                 "/dashboard/facilitator", null)));
+    }
+
+    // Collapsed per conversation: while the recipient still has an unread
+    // "new message" notification for it, further messages add nothing.
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(NewMessageEvent e) {
+        handle(e, () -> notifications.hasUnread(e.recipientId(), e.institutionId(), NotificationType.NEW_MESSAGE, e.conversationPublicId())
+                ? List.of()
+                : List.of(new Draft(
+                        e.recipientId(), NotificationType.NEW_MESSAGE,
+                        "New message from " + e.senderName(),
+                        e.preview(),
+                        "/dashboard/messages?c=" + e.conversationPublicId(), e.conversationPublicId())));
+    }
+
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(AnnouncementPostedEvent e) {
+        handle(e, () -> e.studentIds().stream().map(id -> new Draft(
+                id, NotificationType.ANNOUNCEMENT_POSTED,
+                "Announcement: " + e.title(),
+                e.authorName() + " posted an announcement to your cohort.",
+                "/dashboard/messages?tab=announcements", e.announcementPublicId())).toList());
     }
 
     private void handle(DomainEvent event, Supplier<List<Draft>> drafts) {
