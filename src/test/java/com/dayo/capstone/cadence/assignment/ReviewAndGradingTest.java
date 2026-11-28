@@ -126,9 +126,13 @@ class ReviewAndGradingTest extends IntegrationTestBase {
     }
 
     private Resp resubmitLink(Submission s, String token) {
+        return submitLink(s, "https://example.com/redo", token);
+    }
+
+    private Resp submitLink(Submission s, String url, String token) {
         String boundary = "----cadence" + System.nanoTime();
         String body = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"submissionType\"\r\n\r\nLINK\r\n"
-                + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"linkUrl\"\r\n\r\nhttps://example.com/redo\r\n"
+                + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"linkUrl\"\r\n\r\n" + url + "\r\n"
                 + "--" + boundary + "--\r\n";
         try {
             HttpResponse<String> res = HttpClient.newHttpClient().send(
@@ -339,4 +343,16 @@ class ReviewAndGradingTest extends IntegrationTestBase {
     }
 
     @Autowired com.dayo.capstone.cadence.cohort.repository.FacilitatorCohortRepository facilitatorCohortRepository;
+
+    // Only web links can be handed in: a javascript: or data: "link" would be
+    // shown to the reviewer as something to click.
+    @Test
+    void onlyWebLinksCanBeHandedIn() {
+        String t = login(student);
+        for (String bad : new String[]{"javascript:alert(1)", "data:text/html,hi", "ftp://example.com/x", "not a link"}) {
+            Resp r = submitLink(work, bad, t);
+            assertThat(r.status()).as(bad).isEqualTo(400);
+        }
+        assertThat(submitLink(work, "https://example.com/fine", t).status()).isEqualTo(200);
+    }
 }
