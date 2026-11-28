@@ -150,6 +150,9 @@ public class AssignmentController {
             @PathVariable UUID cohortPublicId
     ) {
         Institution callerInstitution = institutionService.findEntityByUserPublicId(principal.userPublicId());
+        if (studentOnly(principal)) {
+            return ResponseEntity.ok(assignmentService.getForCohortAsStudent(cohortPublicId, callerInstitution, principal.userPublicId()));
+        }
         return ResponseEntity.ok(assignmentService.getForCohort(cohortPublicId, callerInstitution));
     }
 
@@ -159,6 +162,15 @@ public class AssignmentController {
             @PathVariable UUID publicId
     ) {
         Institution callerInstitution = institutionService.findEntityByUserPublicId(principal.userPublicId());
+        if (studentOnly(principal)) {
+            return ResponseEntity.ok(assignmentService.getOneAsStudent(publicId, callerInstitution, principal.userPublicId()));
+        }
         return ResponseEntity.ok(assignmentService.getOne(publicId, callerInstitution));
+    }
+
+    // Signed in as a student only (no staff role in this institution).
+    private static boolean studentOnly(CadencePrincipal principal) {
+        return principal.roles().contains("STUDENT")
+                && principal.roles().stream().noneMatch(r -> r.equals("FACILITATOR") || r.equals("ADMIN") || r.equals("SUPER_ADMIN"));
     }
 }
