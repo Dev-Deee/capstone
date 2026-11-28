@@ -205,6 +205,37 @@ public class AssignmentService {
                 .toList();
     }
 
+    // A student sees only their own active cohort's assignments, never drafts
+    // (unpublished or scheduled). Anything else is "not found".
+    @Transactional(readOnly = true)
+    public List<AssignmentResponse> getForCohortAsStudent(UUID cohortPublicId, Institution callerInstitution, UUID studentPublicId) {
+        Cohort cohort = cohortService.findEntityByPublicIdScopedToInstitution(cohortPublicId, callerInstitution);
+        requireEnrolled(studentPublicId, cohort);
+        return assignmentRepository.findByCohort(cohort).stream()
+                .filter(a -> a.getStatus() != AssignmentStatus.DRAFT)
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AssignmentResponse getOneAsStudent(UUID publicId, Institution callerInstitution, UUID studentPublicId) {
+        Assignment assignment = findEntityByPublicIdScopedToInstitution(publicId, callerInstitution);
+        if (assignment.getStatus() == AssignmentStatus.DRAFT) {
+            throw new ResourceNotFoundException("Assignment not found: " + publicId);
+        }
+        // Their own past work stays readable after moving cohorts.
+        boolean handedInHere = submissionRepository.findByAssignment(assignment).stream()
+                .anyMatch(sub -> sub.getStudent().getPublicId().equals(studentPublicId));
+        if (!handedInHere) requireEnrolled(studentPublicId, assignment.getCohort());
+        return toResponse(assignment);
+    }
+
+    private void requireEnrolled(UUID studentPublicId, Cohort cohort) {
+        boolean enrolled = cohortEnrollmentRepository.findByCohortAndIsActiveTrue(cohort).stream()
+                .anyMatch(e -> e.getStudent().getPublicId().equals(studentPublicId));
+        if (!enrolled) throw new ResourceNotFoundException("Cohort not found: " + cohort.getPublicId());
+    }
+
     @Transactional(readOnly = true)
     public List<AssignmentResponse> getForFacilitator(User facilitator) {
         return assignmentRepository.findByFacilitator(facilitator).stream()
