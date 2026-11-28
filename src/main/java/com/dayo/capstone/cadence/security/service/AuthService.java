@@ -114,7 +114,10 @@ public class AuthService {
     // LOGIN / LOGOUT
     // ─────────────────────────────────────────────────────────────────────
 
-    @Transactional
+    // A refused sign-in throws, but the failed-attempt count, lockout and audit
+    // entries written on the way must still be saved, so those exceptions
+    // must not roll the transaction back.
+    @Transactional(noRollbackFor = BadCredentialsException.class)
     public AuthResponse login(LoginRequest request, String userAgent, String ipAddress) {
         String identifier = request.getIdentifier().trim();
 
