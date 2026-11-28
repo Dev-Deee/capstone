@@ -84,7 +84,13 @@ public class SubmissionService {
             if (linkUrl == null || linkUrl.isBlank()) {
                 throw new IllegalArgumentException("A link URL is required for LINK submissions");
             }
-            submission.setLinkUrl(linkUrl);
+            // Same rule as course material links: a web link only. Anything else
+            // (javascript:, data:, ftp:) would be rendered as a link for the reviewer.
+            String link = linkUrl.trim();
+            if (link.length() > 2000 || !link.matches("^https?://\\S+$")) {
+                throw new IllegalArgumentException("Enter a full link starting with https://");
+            }
+            submission.setLinkUrl(link);
             submission.setFileUrl(null);
         }
 

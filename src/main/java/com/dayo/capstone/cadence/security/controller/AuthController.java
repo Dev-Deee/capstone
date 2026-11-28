@@ -68,10 +68,12 @@ public class AuthController {
             @RequestBody String refreshToken
     ) {
         String accessToken = authHeader.replace("Bearer ", "");
-        authService.logout(accessToken, refreshToken);
+        authService.logout(accessToken, unquote(refreshToken));
         return ResponseEntity.noContent().build();
     }
 
+    // Any signed-in account, including a platform admin outside any institution.
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/change-password")
     public ResponseEntity<Void> changePassword(
             @AuthenticationPrincipal CadencePrincipal principal,
@@ -189,5 +191,15 @@ public class AuthController {
     ) {
         authService.verifyPhoneOtp(principal.userPublicId(), request.getCode());
         return ResponseEntity.noContent().build();
+    }
+
+    // The web app sends the refresh token as a JSON string ("…", quotes
+    // included); plain text works too. Unquoted, it matches the stored hash.
+    private static String unquote(String body) {
+        String t = body == null ? "" : body.trim();
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            t = t.substring(1, t.length() - 1);
+        }
+        return t;
     }
 }

@@ -114,7 +114,10 @@ public class AuthService {
     // LOGIN / LOGOUT
     // ─────────────────────────────────────────────────────────────────────
 
-    @Transactional
+    // A refused sign-in throws, but the failed-attempt count, lockout and audit
+    // entries written on the way must still be saved, so those exceptions
+    // must not roll the transaction back.
+    @Transactional(noRollbackFor = BadCredentialsException.class)
     public AuthResponse login(LoginRequest request, String userAgent, String ipAddress) {
         String identifier = request.getIdentifier().trim();
 
@@ -258,6 +261,12 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         refreshTokenRepository.revokeAllForUser(user, LocalDateTime.now());
+
+        // Never the password itself — only that it changed. A platform admin has
+        // no institution roles, so their role snapshot says so.
+        String role = user.isPlatformAdmin() && user.getRoles().isEmpty() ? "PLATFORM_ADMIN" : user.getRoles().toString();
+        auditLogService.log(userPublicId, role, AuditAction.UPDATE, "UserPassword", userPublicId,
+                null, "{\"passwordChanged\":true,\"sessionsRevoked\":true}");
 
         log.info("Password changed and all sessions revoked: userPublicId={}", userPublicId);
     }
