@@ -23,6 +23,7 @@ import com.dayo.capstone.cadence.user.dto.request.UpdateUserRequest;
 import com.dayo.capstone.cadence.user.dto.response.UserResponse;
 import com.dayo.capstone.cadence.user.model.User;
 import com.dayo.capstone.cadence.user.repository.UserRepository;
+import com.dayo.capstone.cadence.security.service.PhoneVerificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -52,6 +53,7 @@ public class UserService {
     private final MembershipRepository membershipRepository;
     private final MembershipService membershipService;
     private final FacilitatorCohortRepository facilitatorCohortRepository;
+    private final PhoneVerificationService phoneVerificationService;
 
     @Transactional
     public UserResponse updateProfileImage(UUID userPublicId, byte[] imageBytes, String filename) {
@@ -177,6 +179,7 @@ public class UserService {
         }
         if (!java.util.Objects.equals(phone, user.getPhoneNumber())) {
             user.setPhoneVerified(false); // a new number must be re-verified by its owner
+            phoneVerificationService.cancelOutstanding(user); // codes sent to the old number stop working
         }
 
         user.setFirstName(request.getFirstName().trim());
@@ -339,6 +342,7 @@ public class UserService {
                 .phoneNumber(user.getPhoneNumber())
                 .profileImageUrl(user.getProfileImageUrl())
                 .phoneVerified(user.isPhoneVerified())
+                .phoneVerificationAvailable(phoneVerificationService.isEnabled())
                 .webAuthnCapable(user.isWebAuthnCapable())
                 .roles(user.getRoles())
                 .consentGiven(user.isConsentGiven())

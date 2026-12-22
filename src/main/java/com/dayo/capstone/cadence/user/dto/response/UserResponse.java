@@ -19,6 +19,8 @@ public record UserResponse(
         String phoneNumber,
         String profileImageUrl,
         boolean phoneVerified,
+        // False while phone verification is switched off: hide the Verify button.
+        boolean phoneVerificationAvailable,
         Set<Role> roles,
         boolean consentGiven,
         boolean webAuthnCapable,

@@ -13,6 +13,7 @@ import com.dayo.capstone.cadence.cohort.model.CohortInviteCode;
 import com.dayo.capstone.cadence.cohort.repository.CohortEnrollmentRepository;
 import com.dayo.capstone.cadence.cohort.repository.CohortInviteCodeRepository;
 import com.dayo.capstone.cadence.common.enums.Permission;
+import com.dayo.capstone.cadence.common.exception.ConflictException;
 import com.dayo.capstone.cadence.common.exception.ResourceNotFoundException;
 import com.dayo.capstone.cadence.institution.model.Institution;
 import com.dayo.capstone.cadence.institution.service.MembershipService;
@@ -116,6 +117,11 @@ public class CohortInviteCodeService {
         });
         if (emails.isEmpty() && phones.isEmpty()) {
             throw new IllegalArgumentException("Add at least one email address or phone number");
+        }
+        if (!phones.isEmpty() && !smsService.canDeliver()) {
+            // No SMS provider yet: refuse rather than report texts as sent that reach no one.
+            throw new ConflictException("Texting isn't available yet. Send the invite by email, "
+                    + "or copy the message and share it another way.");
         }
 
         String code = invite.getCode();

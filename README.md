@@ -344,3 +344,34 @@ Mail from your own domain is only trusted when DNS says the provider may send fo
   and recommends an HTTPS email API instead. On such hosts use `brevo-api` or `resend-api`; with SMTP a
   blocked port shows up as connection timeouts in the logs (it fails within 5 seconds and the user is
   never kept waiting). Check your host's SMTP policy before choosing `smtp` in production.
+
+## SMS and phone verification
+
+No SMS provider has been chosen yet, so **texts are not sent**. `SMS_PROVIDER` picks the transport
+(`common/sms/SmsSenderConfig`), the same way `EMAIL_PROVIDER` does for email; adding a provider is a new
+`SmsSender` plus a case there. Sending runs in the background with up to three attempts for timeouts.
+Nothing ever logs a text's body (it carries verification and invite codes); logs show a masked number
+(`+234*******678`) only.
+
+Nothing in Cadence requires a verified phone number: sign-in by phone, registration, invites and
+password reset all work without one. Phone verification is therefore **off unless switched on**, and
+while it's off the web app hides the Phone tab (`phoneVerificationAvailable` on `/api/users/me`).
+Sharing an invite code by text is refused with a clear message while texts can't be delivered.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SMS_PROVIDER` | `log` | `log` only (sends nothing; local development and tests). Any other value fails startup. |
+| `PHONE_VERIFICATION_ENABLED` | `false` | Turns on "verify your phone number". In the `prod` profile, `true` with `SMS_PROVIDER=log` fails startup. |
+| `PHONE_VERIFICATION_DAILY_CAP_PER_NUMBER` | `5` | Codes per number per 24 hours |
+| `PHONE_VERIFICATION_DAILY_CAP_PER_IP` | `20` | Codes per client IP per 24 hours |
+
+Codes are 6 digits from `SecureRandom`, stored hashed and tied to the number they were sent to. Each
+expires after 10 minutes, is cancelled after 5 wrong guesses, can't be re-sent within 60 seconds, and
+stops working when the number changes. If every send attempt fails, the code is cancelled and doesn't
+count against the limits, so the user can ask again straight away.
+
+**The per-IP cap needs the real client IP.** The app reads the connection's address; behind a proxy
+(Railway) that's the proxy, so every user would share one cap. Configure forwarded headers at
+deployment, restricted to the proxy, before switching phone verification on.
+
+The `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) marks a production deployment: set it on Railway.

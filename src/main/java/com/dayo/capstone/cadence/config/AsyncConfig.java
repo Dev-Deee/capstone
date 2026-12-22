@@ -31,6 +31,11 @@ public class AsyncConfig implements AsyncConfigurer {
         return executor("mail-", 1, 2);
     }
 
+    @Bean(name = "smsExecutor")
+    public Executor smsExecutor() {
+        return executor("sms-", 1, 2);
+    }
+
     private static ThreadPoolTaskExecutor executor(String prefix, int core, int max) {
         ThreadPoolTaskExecutor e = new ThreadPoolTaskExecutor();
         e.setThreadNamePrefix(prefix);

@@ -34,7 +34,24 @@ public class PhoneVerificationToken extends BaseEntity {
 
     private boolean used = false;
 
+    // Wrong codes entered against this token; it is cancelled at the limit.
+    @Column(name = "attempts", nullable = false)
+    private int attempts = 0;
+
+    // SHA-256 of the number the code was sent to (no plain number stored here):
+    // a code only verifies that number, and daily caps count per number.
+    @Column(name = "phone_hash")
+    private String phoneHash;
+
+    // SHA-256 of the requesting IP address, for the per-IP daily cap.
+    @Column(name = "ip_hash")
+    private String ipHash;
+
+    // Every send attempt failed: never usable, and not counted against limits.
+    @Column(name = "send_failed", nullable = false)
+    private boolean sendFailed = false;
+
     public boolean isValid() {
-        return !used && expiresAt.isAfter(LocalDateTime.now());
+        return !used && !sendFailed && expiresAt.isAfter(LocalDateTime.now());
     }
 }
