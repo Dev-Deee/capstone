@@ -2,6 +2,7 @@ package com.dayo.capstone.cadence.security;
 
 import com.dayo.capstone.cadence.security.repository.BlacklistedTokenRepository;
 import com.dayo.capstone.cadence.common.tenant.TenantContext;
+import com.dayo.capstone.cadence.consent.ConsentPolicy;
 import com.dayo.capstone.cadence.institution.model.Membership;
 import com.dayo.capstone.cadence.institution.repository.MembershipRepository;
 import com.dayo.capstone.cadence.user.model.User;
@@ -38,6 +39,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final BlacklistedTokenRepository blacklistedTokenRepository;
     private final UserRepository userRepository;
     private final MembershipRepository membershipRepository;
+    private final ConsentPolicy consentPolicy;
 
     @Override
     protected void doFilterInternal(
@@ -77,6 +79,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 log.warn("Rejected token for inactive or deleted user: userPublicId={}", userPublicId);
                 SecurityContextHolder.clearContext();
                 filterChain.doFilter(request, response);
+                return;
+            }
+
+            // Consent withdrawn, never given, or given to an older notice: the
+            // account can only give consent again, delete itself or sign out.
+            if (consentPolicy.consentRequired(user) && !reachableWithoutConsent(request)) {
+                log.info("Request refused until consent is given: userPublicId={}, path={}",
+                        userPublicId, request.getRequestURI());
+                SecurityContextHolder.clearContext();
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":403,\"code\":\"CONSENT_REQUIRED\","
+                        + "\"message\":\"Please review and agree to the privacy notice to continue.\"}");
                 return;
             }
 
@@ -134,5 +149,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private static boolean reachableWithoutConsent(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        String method = request.getMethod();
+        return path.equals("/api/consent") || path.startsWith("/api/consent/")
+                || (path.equals("/api/users/me") && (method.equals("GET") || method.equals("DELETE")))
+                || (method.equals("POST") && (path.equals("/api/auth/logout") || path.equals("/api/auth/refresh")));
     }
 }

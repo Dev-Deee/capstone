@@ -16,5 +16,8 @@ public record AuthResponse(
         UUID institutionPublicId,
         String institutionName,
         String institutionHandle,
-        boolean platformAdmin
+        boolean platformAdmin,
+        // True when the user must (re)consent to the privacy notice: the session
+        // can then reach only the consent screen, their profile, deletion and sign-out.
+        boolean consentRequired
 ) {}

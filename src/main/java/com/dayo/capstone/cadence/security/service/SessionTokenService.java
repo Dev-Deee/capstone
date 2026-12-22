@@ -1,10 +1,13 @@
 package com.dayo.capstone.cadence.security.service;
 
+import com.dayo.capstone.cadence.consent.ConsentPolicy;
 import com.dayo.capstone.cadence.institution.model.Institution;
 import com.dayo.capstone.cadence.institution.model.Membership;
 import com.dayo.capstone.cadence.security.config.JwtProperties;
 import com.dayo.capstone.cadence.security.dto.response.AuthResponse;
+import com.dayo.capstone.cadence.security.model.BlacklistedToken;
 import com.dayo.capstone.cadence.security.model.RefreshToken;
+import com.dayo.capstone.cadence.security.repository.BlacklistedTokenRepository;
 import com.dayo.capstone.cadence.security.repository.RefreshTokenRepository;
 import com.dayo.capstone.cadence.user.enums.Role;
 import com.dayo.capstone.cadence.user.model.User;
@@ -38,6 +41,8 @@ public class SessionTokenService {
     private final JwtProperties jwtProperties;
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
+    private final BlacklistedTokenRepository blacklistedTokenRepository;
+    private final ConsentPolicy consentPolicy;
 
     static final String UNAVAILABLE = "This institution isn't available right now.";
 
@@ -163,6 +168,31 @@ public class SessionTokenService {
                 .institutionName(institution != null ? institution.getName() : null)
                 .institutionHandle(institution != null ? institution.getHandle() : null)
                 .platformAdmin(user.isPlatformAdmin())
+                .consentRequired(consentPolicy.consentRequired(user))
                 .build();
+    }
+
+    /**
+     * Signs the user out everywhere: every refresh token is revoked, and the
+     * access token used for this request (if given) stops working now rather
+     * than when it expires. Other devices' access tokens lapse within minutes,
+     * and JwtAuthFilter re-checks the account on each request meanwhile.
+     */
+    @Transactional
+    public void signOutEverywhere(User user, String rawAccessToken) {
+        refreshTokenRepository.revokeAllForUser(user, LocalDateTime.now());
+        if (rawAccessToken == null || rawAccessToken.isBlank()) return;
+        try {
+            var claims = jwtService.verifyToken(rawAccessToken);
+            String jti = jwtService.extractJti(claims);
+            if (blacklistedTokenRepository.existsByJti(jti)) return;
+            BlacklistedToken blacklisted = new BlacklistedToken();
+            blacklisted.setJti(jti);
+            blacklisted.setExpiresAt(jwtService.extractExpiration(claims).toInstant()
+                    .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime());
+            blacklistedTokenRepository.save(blacklisted);
+        } catch (Exception e) {
+            log.debug("Access token already invalid when signing out everywhere: {}", e.getMessage());
+        }
     }
 }

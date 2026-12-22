@@ -27,6 +27,7 @@ public class PlatformAdminSeeder implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.dayo.capstone.cadence.consent.ConsentPolicy consentPolicy;
 
     @Value("${app.seed.platform-admin.email:}")
     private String email;
@@ -57,9 +58,7 @@ public class PlatformAdminSeeder implements ApplicationRunner {
         user.setLastName("Admin");
         user.setEmail(address);
         user.setPasswordHash(passwordEncoder.encode(password));
-        user.setConsentGiven(true);
-        user.setConsentTimestamp(LocalDateTime.now());
-        user.setConsentVersion("v1");
+        consentPolicy.recordGeneral(user, LocalDateTime.now()); // seeded account: no person agreed, so not audited
         user.setAccountPending(false);
         user.setEmailVerified(true);
         User saved = userRepository.save(user);
