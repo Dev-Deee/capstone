@@ -8,6 +8,7 @@ import com.dayo.capstone.cadence.security.dto.response.ActiveDeviceResponse;
 import com.dayo.capstone.cadence.security.dto.response.AuthResponse;
 import com.dayo.capstone.cadence.security.service.AuthService;
 import com.dayo.capstone.cadence.security.service.InviteService;
+import com.dayo.capstone.cadence.security.service.PhoneVerificationService;
 import com.dayo.capstone.cadence.user.model.User;
 import com.dayo.capstone.cadence.user.service.UserService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,7 @@ public class AuthController {
     private final InstitutionService institutionService;
     private final UserService userService;
     private final InviteService inviteService;
+    private final PhoneVerificationService phoneVerificationService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -179,8 +181,9 @@ public class AuthController {
     // ── Phone OTP (authenticated — user verifies their own number) ────────
 
     @PostMapping("/send-phone-otp")
-    public ResponseEntity<Void> sendPhoneOtp(@AuthenticationPrincipal CadencePrincipal principal) {
-        authService.sendPhoneOtp(principal.userPublicId());
+    public ResponseEntity<Void> sendPhoneOtp(@AuthenticationPrincipal CadencePrincipal principal,
+                                             HttpServletRequest httpRequest) {
+        phoneVerificationService.send(principal.userPublicId(), httpRequest.getRemoteAddr());
         return ResponseEntity.noContent().build();
     }
 
@@ -189,7 +192,7 @@ public class AuthController {
             @AuthenticationPrincipal CadencePrincipal principal,
             @Valid @RequestBody VerifyPhoneOtpRequest request
     ) {
-        authService.verifyPhoneOtp(principal.userPublicId(), request.getCode());
+        phoneVerificationService.verify(principal.userPublicId(), request.getCode());
         return ResponseEntity.noContent().build();
     }
 

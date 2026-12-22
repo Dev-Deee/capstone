@@ -46,11 +46,9 @@ public class AuthService {
     private final BlacklistedTokenRepository blacklistedTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
-    private final PhoneVerificationTokenRepository phoneVerificationTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
-    private final SmsService smsService;
     private final AuditLogService auditLogService;
     private final CohortEnrollmentService cohortEnrollmentService;
     private final MembershipService membershipService;
@@ -432,56 +430,6 @@ public class AuthService {
     // ─────────────────────────────────────────────────────────────────────
     // PHONE OTP (authenticated — user verifies their own number)
     // ─────────────────────────────────────────────────────────────────────
-
-    @Transactional
-    public void sendPhoneOtp(UUID userPublicId) {
-        User user = userRepository.findByPublicId(userPublicId)
-                .filter(u -> !u.isDeleted())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userPublicId));
-
-        if (user.getPhoneNumber() == null || user.getPhoneNumber().isBlank()) {
-            throw new IllegalArgumentException("No phone number on file for this account");
-        }
-
-        // Invalidate existing tokens before issuing a new one.
-        phoneVerificationTokenRepository.findByUser(user).forEach(t -> {
-            t.setUsed(true);
-            phoneVerificationTokenRepository.save(t);
-        });
-
-        String code = generateOtpCode();
-
-        PhoneVerificationToken token = new PhoneVerificationToken();
-        token.setUser(user);
-        token.setTokenHash(jwtService.hashToken(user.getPublicId() + ":" + code));
-        token.setExpiresAt(LocalDateTime.now().plusMinutes(10));
-        phoneVerificationTokenRepository.save(token);
-
-        smsService.sendOtp(user.getPhoneNumber(), code);
-
-        log.info("Phone OTP sent: userPublicId={}", user.getPublicId());
-    }
-
-    @Transactional
-    public void verifyPhoneOtp(UUID userPublicId, String code) {
-        User user = userRepository.findByPublicId(userPublicId)
-                .filter(u -> !u.isDeleted())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userPublicId));
-
-        String hash = jwtService.hashToken(user.getPublicId() + ":" + code);
-
-        PhoneVerificationToken token = phoneVerificationTokenRepository.findByTokenHash(hash)
-                .filter(PhoneVerificationToken::isValid)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired verification code"));
-
-        user.setPhoneVerified(true);
-        userRepository.save(user);
-
-        token.setUsed(true);
-        phoneVerificationTokenRepository.save(token);
-
-        log.info("Phone verified via OTP: userPublicId={}", user.getPublicId());
-    }
 
     // ─────────────────────────────────────────────────────────────────────
     // ACTIVE DEVICES
