@@ -271,6 +271,10 @@ WILL BE SENT") rather than dropping mail silently. **In the `prod` profile the `
 fallen back to, fails startup**: production never writes mail to the log instead of sending it. Other
 log lines never carry email addresses: they give the provider and subject only.
 
+**Any shared non-prod environment (staging, a demo, a test server others can reach) must use a real
+email provider, not `log`:** the `log` provider prints every message in full, including sign-in,
+verification and reset links, to the application log.
+
 ### Environment variables
 
 | Variable | Needed by | Notes |
