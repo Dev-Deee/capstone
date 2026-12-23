@@ -72,7 +72,7 @@ public class CohortInviteCodeService {
                 : null);
 
         CohortInviteCode saved = inviteCodeRepository.save(invite);
-        log.info("Invite code generated: cohortPublicId={}, code={}", cohort.getPublicId(), saved.getCode());
+        log.info("Invite code generated: cohortPublicId={}, inviteCodePublicId={}", cohort.getPublicId(), saved.getPublicId());
 
         return toResponse(saved);
     }
@@ -146,8 +146,8 @@ public class CohortInviteCodeService {
         emails.forEach(to -> emailService.send(to, subject, emailBody));
         phones.forEach(to -> smsService.send(to, smsBody));
 
-        log.info("Invite code shared: code={}, cohortPublicId={}, emails={}, sms={}, by={}",
-                code, cohort.getPublicId(), emails.size(), phones.size(), caller.getPublicId());
+        log.info("Invite code shared: cohortPublicId={}, emails={}, sms={}, by={}",
+                cohort.getPublicId(), emails.size(), phones.size(), caller.getPublicId());
         return new InviteCodeSendResult(emails.size(), phones.size());
     }
 
