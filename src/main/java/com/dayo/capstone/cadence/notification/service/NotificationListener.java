@@ -3,6 +3,7 @@ package com.dayo.capstone.cadence.notification.service;
 import com.dayo.capstone.cadence.user.enums.Role;
 import com.dayo.capstone.cadence.common.enums.Permission;
 import com.dayo.capstone.cadence.common.event.StudentAddedToAnotherCohortEvent;
+import com.dayo.capstone.cadence.common.event.OverrideReviewFlaggedEvent;
 import com.dayo.capstone.cadence.common.event.AnnouncementPostedEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentDueSoonEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentOverdueEvent;
@@ -92,6 +93,20 @@ public class NotificationListener {
                     notifications.personRoute(id, e.institutionId(), e.studentPublicId()), e.studentPublicId()))
                     .toList();
         });
+    }
+
+    // PRD 6.6: neutral wording, no figures (each reviewer's cohort scope is applied
+    // on the flag screen). The facilitator concerned is never a recipient.
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(OverrideReviewFlaggedEvent e) {
+        handle(e, () -> e.recipientIds().stream().map(id -> new Draft(
+                id, NotificationType.OVERRIDE_REVIEW_FLAGGED,
+                "Attendance overrides to review",
+                e.facilitatorName() + "'s share of manual attendance overrides over the last " + e.windowDays()
+                        + " days is above the review level. Open the flag to see the figures.",
+                notifications.overrideReviewRoute(id, e.institutionId(), e.flagPublicId()), e.flagPublicId()))
+                .toList());
     }
 
     @Async("eventExecutor")

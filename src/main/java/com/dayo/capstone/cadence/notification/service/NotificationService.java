@@ -141,9 +141,18 @@ public class NotificationService {
     /** The person page for {@code personPublicId}, as seen by a viewer with these roles here. */
     @Transactional(readOnly = true)
     public String personRoute(Long viewerId, Long institutionId, UUID personPublicId) {
-        boolean owner = membershipRepository.findReachableRoles(viewerId, institutionId).contains(
+        return (isOwner(viewerId, institutionId) ? "/dashboard/super-admin/users/" : "/dashboard/admin/people/") + personPublicId;
+    }
+
+    // Where a reviewer opens an override review flag (PRD 6.6).
+    public String overrideReviewRoute(Long viewerId, Long institutionId, UUID flagPublicId) {
+        return (isOwner(viewerId, institutionId) ? "/dashboard/super-admin" : "/dashboard/admin")
+                + "/override-reviews/" + flagPublicId;
+    }
+
+    private boolean isOwner(Long viewerId, Long institutionId) {
+        return membershipRepository.findReachableRoles(viewerId, institutionId).contains(
                 com.dayo.capstone.cadence.user.enums.Role.SUPER_ADMIN);
-        return (owner ? "/dashboard/super-admin/users/" : "/dashboard/admin/people/") + personPublicId;
     }
 
     static String dedupeKey(DomainEvent event, Long recipientId) {
