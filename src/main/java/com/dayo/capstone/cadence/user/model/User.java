@@ -152,6 +152,16 @@ public class User extends BaseEntity {
         return membershipIn(institutionId).isPresent();
     }
 
+    /**
+     * Withdrew consent to the privacy notice and hasn't given it again. Such a
+     * person gets no notifications, push, nudges, messaging or announcement
+     * alerts, notification email or invitations; they stay on rosters and their
+     * records are kept. Someone who simply hasn't agreed yet isn't withdrawn.
+     */
+    public boolean isConsentWithdrawn() {
+        return consentWithdrawnAt != null && !consentGiven;
+    }
+
     public String getFullName() {
         return (middleName == null || middleName.isBlank())
                 ? String.join(" ", firstName, lastName)

@@ -25,4 +25,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Platform admins (User.isPlatformAdmin), the last routing tier for review flags.
     @org.springframework.data.jpa.repository.Query("SELECT u.id FROM User u WHERE u.isPlatformAdmin = true AND u.isDeleted = false ORDER BY u.id")
     java.util.List<Long> findPlatformAdminIds();
+
+    // Of these users, those who withdrew consent and haven't given it again (User.isConsentWithdrawn).
+    @org.springframework.data.jpa.repository.Query("SELECT u.id FROM User u WHERE u.id IN :ids "
+            + "AND u.consentWithdrawnAt IS NOT NULL AND u.consentGiven = false")
+    java.util.List<Long> findConsentWithdrawnIds(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
 }

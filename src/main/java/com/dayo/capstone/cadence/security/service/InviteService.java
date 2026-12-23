@@ -119,6 +119,11 @@ public class InviteService {
         if (existing.isPresent() && existing.get().isMemberOf(institution.getId())) {
             throw new IllegalArgumentException(email + " is already a member of " + institution.getName());
         }
+        // Someone who withdrew consent gets no invitations. The email is the only
+        // copy of the acceptance link, so refuse rather than create a dead invite.
+        if (existing.isPresent() && existing.get().isConsentWithdrawn()) {
+            throw new ConflictException("This person can't receive invitations from Cadence right now.");
+        }
         if (existing.isEmpty()) {
             if (blank(request.getFirstName()) || blank(request.getLastName()) || blank(request.getPhoneNumber())) {
                 throw new IllegalArgumentException("First name, last name and phone number are required for someone without a Cadence account");
