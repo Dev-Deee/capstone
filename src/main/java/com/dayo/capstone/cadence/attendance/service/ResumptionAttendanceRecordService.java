@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.service;
 
+import com.dayo.capstone.cadence.common.tenant.TenantContext;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.attendance.dto.request.ManualAttendanceOverrideRequest;
 import com.dayo.capstone.cadence.attendance.dto.request.MarkResumptionAttendanceRequest;
@@ -66,9 +67,9 @@ public class ResumptionAttendanceRecordService {
         // Resolve the student's active cohort — same gate as class attendance
         // (a valid code from another cohort must not let a student through).
         CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findByStudentAndIsActiveTrue(student)
+                .findActiveInInstitution(student, TenantContext.institutionId())
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "You are not enrolled in any active cohort"));
+                        "You are not enrolled in an active cohort at this institution"));
 
         Cohort cohort = enrollment.getCohort();
 
@@ -145,8 +146,8 @@ public class ResumptionAttendanceRecordService {
     @Transactional(readOnly = true)
     public AttendanceSummaryResponse getAttendanceSummary(User student) {
         CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findByStudentAndIsActiveTrue(student)
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in any active cohort"));
+                .findActiveInInstitution(student, TenantContext.institutionId())
+                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
 
         Cohort cohort = enrollment.getCohort();
         LocalDate since = enrollment.getEnrolledAt().toLocalDate();
@@ -225,8 +226,8 @@ public class ResumptionAttendanceRecordService {
     @Transactional(readOnly = true)
     public List<AttendanceHistoryEntry> getAttendanceHistory(User student) {
         CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findByStudentAndIsActiveTrue(student)
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in any active cohort"));
+                .findActiveInInstitution(student, TenantContext.institutionId())
+                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
 
         Cohort cohort = enrollment.getCohort();
         LocalDate since = enrollment.getEnrolledAt().toLocalDate();

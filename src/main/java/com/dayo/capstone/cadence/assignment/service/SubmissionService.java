@@ -121,7 +121,10 @@ public class SubmissionService {
 
     @Transactional(readOnly = true)
     public List<SubmissionResponse> getMine(User student) {
+        // A student may be in cohorts at several institutions: list this one's only.
+        Long here = com.dayo.capstone.cadence.common.tenant.TenantContext.institutionId();
         return submissionRepository.findByStudent(student).stream()
+                .filter(s -> here != null && s.getAssignment().getCohort().getInstitution().getId().equals(here))
                 .map(this::toResponse)
                 .toList();
     }

@@ -151,15 +151,17 @@ public class CohortInviteCodeService {
         return new InviteCodeSendResult(emails.size(), phones.size());
     }
 
-    // An existing, logged-in student redeeming a code. The app assumes a single
-    // active enrollment per student, so moving cohorts stays an admin action.
+    // An existing, logged-in student redeeming a code. One active enrollment per
+    // student per institution: joining a cohort at another institution is fine,
+    // but moving between cohorts within one stays an admin action.
     @Transactional
     public CohortResponse join(String rawCode, User student) {
         CohortInviteCode invite = resolveRedeemable(rawCode);
         Cohort cohort = invite.getCohort();
 
 
-        cohortEnrollmentRepository.findByStudentAndIsActiveTrue(student).ifPresent(existing -> {
+        // Only this institution is consulted, so the message can't reveal another one.
+        cohortEnrollmentRepository.findActiveInInstitution(student, cohort.getInstitution().getId()).ifPresent(existing -> {
             if (existing.getCohort().getId().equals(cohort.getId())) {
                 throw new IllegalArgumentException("You are already enrolled in " + cohort.getName());
             }
