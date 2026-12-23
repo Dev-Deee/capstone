@@ -1,5 +1,10 @@
 package com.dayo.capstone.cadence.cohort.service;
 
+import com.dayo.capstone.cadence.notification.model.NotificationType;
+import java.util.UUID;
+import com.dayo.capstone.cadence.common.exception.ResourceNotFoundException;
+import com.dayo.capstone.cadence.common.tenant.TenantContext;
+import com.dayo.capstone.cadence.common.event.StudentAddedToAnotherCohortEvent;
 import com.dayo.capstone.cadence.institution.repository.MembershipRepository;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.assignment.enums.AssignmentStatus;
@@ -39,89 +44,151 @@ public class CohortEnrollmentService {
     private final DomainEvents domainEvents;
     private final MembershipRepository membershipRepository;
 
-    // Single entry point for "put a student in this cohort" — used by
-    // self-registration, invite-code join and staff invites. A student has at
-    // most one active enrollment per institution (they may be in a cohort at
-    // each institution they belong to), so a second one here is refused.
-    // Moving a student between cohorts goes through assignByAdmin() instead.
+    /**
+     * The student's active enrollments in the institution this request acts in,
+     * oldest first; or only {@code cohortPublicId}'s, which must be one of them.
+     * A student may hold several active cohorts per institution.
+     */
+    @Transactional(readOnly = true)
+    public List<CohortEnrollment> activeHere(User student, UUID cohortPublicId) {
+        List<CohortEnrollment> mine = cohortEnrollmentRepository
+                .findActiveInInstitution(student, TenantContext.institutionId());
+        if (cohortPublicId != null) {
+            mine = mine.stream().filter(e -> e.getCohort().getPublicId().equals(cohortPublicId)).toList();
+            if (mine.isEmpty()) throw new ResourceNotFoundException("You're not enrolled in that cohort");
+            return mine;
+        }
+        if (mine.isEmpty()) {
+            throw new IllegalArgumentException("You are not enrolled in an active cohort at this institution");
+        }
+        return mine;
+    }
+
+    /** As {@link #enroll(User, Cohort, User)} with the student as the one making the change. */
     @Transactional
     public CohortEnrollment enroll(User student, Cohort cohort) {
+        return enroll(student, cohort, student);
+    }
+
+    /**
+     * Puts a student in a cohort: self-registration, invite-code join, staff
+     * invites and an admin's "add to cohort". A student may hold several active
+     * cohorts in one institution; (student, cohort) is unique, so the same
+     * cohort twice is refused and an old, ended enrollment is reactivated (it
+     * counts as a new one, from today). When the student already holds another
+     * active cohort here, the institution's admins get one informational alert.
+     */
+    @Transactional
+    public CohortEnrollment enroll(User student, Cohort cohort, User actor) {
         lockStudentIn(student, cohort);
-        cohortEnrollmentRepository.findActiveInInstitution(student, cohort.getInstitution().getId())
-                .ifPresent(existing -> {
-                    throw new IllegalArgumentException(existing.getCohort().getId().equals(cohort.getId())
-                            ? "You are already enrolled in " + cohort.getName()
-                            : "You're already in a cohort at this institution. Ask an admin if you need to move.");
-                });
-        CohortEnrollment enrollment = new CohortEnrollment();
-        enrollment.setStudent(student);
-        enrollment.setCohort(cohort);
+        Optional<CohortEnrollment> row = cohortEnrollmentRepository.findByStudentAndCohort(student, cohort);
+        if (row.isPresent() && row.get().isActive()) {
+            throw new IllegalArgumentException(student.getId().equals(actor.getId())
+                    ? "You are already enrolled in " + cohort.getName()
+                    : student.getFullName() + " is already in " + cohort.getName());
+        }
+        List<CohortEnrollment> others = cohortEnrollmentRepository
+                .findActiveInInstitution(student, cohort.getInstitution().getId());
+
+        CohortEnrollment enrollment = row.orElseGet(() -> {
+            CohortEnrollment fresh = new CohortEnrollment();
+            fresh.setStudent(student);
+            fresh.setCohort(cohort);
+            return fresh;
+        });
+        enrollment.setActive(true);
         enrollment.setEnrolledAt(LocalDateTime.now());
         CohortEnrollment saved = cohortEnrollmentRepository.save(enrollment);
         backfillOpenAssignments(student, cohort);
+
+        if (!others.isEmpty()) {
+            domainEvents.publish(new StudentAddedToAnotherCohortEvent(cohort.getInstitution().getId(), actor.getId(),
+                    student.getId(), student.getPublicId(), student.getFullName(),
+                    cohort.getId(), cohort.getName(),
+                    others.stream().map(e -> e.getCohort().getId()).toList(),
+                    others.stream().map(e -> e.getCohort().getName()).toList()));
+            // The alert is audited by type only: no actor, student or cohort.
+            auditLogService.log(null, "SYSTEM", AuditAction.CREATE, "Notification", null, null,
+                    "{\"type\":\"" + NotificationType.STUDENT_ADDED_TO_ANOTHER_COHORT + "\"}");
+        }
         return saved;
     }
 
-    // Admin/super-admin enroll-or-move. At most one active enrollment per
-    // student per institution, so a move ends the current one there (history is
-    // kept, PRD 18.3) and starts the new one from today — the late-joiner rule
-    // then keeps earlier sessions/assignments out of the student's rates.
-    // Students cannot do this themselves; joining by code refuses if already enrolled.
+    // Admin "add to cohort": the student keeps any cohorts they're already in.
+    // Needs MANAGE_ENROLLMENTS for the cohort (SUPER_ADMIN always may).
     @Transactional
-    public CohortEnrollment assignByAdmin(User student, Cohort target, User caller) {
+    public CohortEnrollment addByAdmin(User student, Cohort target, User caller) {
+        requireEnrollable(student, target);
+        if (!caller.hasRole(Role.SUPER_ADMIN)) {
+            adminPermissionService.requirePermissionForCohort(caller, Permission.MANAGE_ENROLLMENTS, target);
+        }
+        CohortEnrollment saved = enroll(student, target, caller);
+        domainEvents.publish(new StudentCohortChangedEvent(target.getInstitution().getId(), caller.getId(),
+                student.getId(), null, target.getName(), target.getPublicId()));
+        auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.UPDATE,
+                "CohortEnrollment", saved.getPublicId(), null, "{\"cohort\":" + json(target.getName()) + "}");
+        log.info("Student added to cohort by admin: studentPublicId={}, cohort={}, by={}",
+                student.getPublicId(), target.getPublicId(), caller.getPublicId());
+        return saved;
+    }
+
+    // Admin "move from cohort A to cohort B". Only those two change: A's
+    // enrollment ends (history kept, PRD 18.3) and B's starts from today, so the
+    // late-joiner rule keeps earlier sessions and assignments out of B's rates.
+    // Any other cohort the student is in is untouched. Needs MANAGE_ENROLLMENTS
+    // for both. A move never sends the several-cohorts alert.
+    @Transactional
+    public CohortEnrollment moveByAdmin(User student, Cohort from, Cohort to, User caller) {
+        requireEnrollable(student, to);
+        if (!from.getInstitution().getId().equals(to.getInstitution().getId())) {
+            throw new IllegalArgumentException("Both cohorts must belong to this institution");
+        }
+        if (from.getId().equals(to.getId())) {
+            throw new IllegalArgumentException("Choose a different cohort to move to");
+        }
+        if (!caller.hasRole(Role.SUPER_ADMIN)) {
+            adminPermissionService.requirePermissionForCohort(caller, Permission.MANAGE_ENROLLMENTS, from);
+            adminPermissionService.requirePermissionForCohort(caller, Permission.MANAGE_ENROLLMENTS, to);
+        }
+        lockStudentIn(student, to);
+        CohortEnrollment leaving = cohortEnrollmentRepository.findByStudentAndCohort(student, from)
+                .filter(CohortEnrollment::isActive)
+                .orElseThrow(() -> new IllegalArgumentException(student.getFullName() + " isn't in " + from.getName()));
+        Optional<CohortEnrollment> row = cohortEnrollmentRepository.findByStudentAndCohort(student, to);
+        if (row.isPresent() && row.get().isActive()) {
+            throw new IllegalArgumentException(student.getFullName() + " is already in " + to.getName());
+        }
+        leaving.setActive(false);
+        cohortEnrollmentRepository.save(leaving);
+
+        CohortEnrollment enrollment = row.orElseGet(() -> {
+            CohortEnrollment fresh = new CohortEnrollment();
+            fresh.setStudent(student);
+            fresh.setCohort(to);
+            return fresh;
+        });
+        enrollment.setActive(true);
+        enrollment.setEnrolledAt(LocalDateTime.now());
+        CohortEnrollment saved = cohortEnrollmentRepository.save(enrollment);
+        backfillOpenAssignments(student, to);
+
+        domainEvents.publish(new StudentCohortChangedEvent(to.getInstitution().getId(), caller.getId(),
+                student.getId(), from.getName(), to.getName(), to.getPublicId()));
+        auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.UPDATE,
+                "CohortEnrollment", saved.getPublicId(),
+                "{\"cohort\":" + json(from.getName()) + "}", "{\"cohort\":" + json(to.getName()) + "}");
+        log.info("Student moved by admin: studentPublicId={}, from={}, to={}, by={}",
+                student.getPublicId(), from.getPublicId(), to.getPublicId(), caller.getPublicId());
+        return saved;
+    }
+
+    private static void requireEnrollable(User student, Cohort target) {
         if (!student.hasRole(Role.STUDENT)) {
             throw new IllegalArgumentException("Only student accounts can be enrolled in a cohort");
         }
         if (!student.isMemberOf(target.getInstitution().getId())) {
             throw new IllegalArgumentException("Student and cohort belong to different institutions");
         }
-
-        lockStudentIn(student, target);
-        // Only this institution's enrollment moves; one elsewhere is untouched.
-        Optional<CohortEnrollment> current = cohortEnrollmentRepository
-                .findActiveInInstitution(student, target.getInstitution().getId());
-        if (current.isPresent() && current.get().getCohort().getId().equals(target.getId())) {
-            throw new IllegalArgumentException(student.getFullName() + " is already in " + target.getName());
-        }
-
-        // An admin needs MANAGE_ENROLLMENTS for the destination and, when moving,
-        // for the cohort the student is leaving too.
-        if (!caller.hasRole(Role.SUPER_ADMIN)) {
-            adminPermissionService.requirePermissionForCohort(caller, Permission.MANAGE_ENROLLMENTS, target);
-            current.ifPresent(e -> adminPermissionService.requirePermissionForCohort(
-                    caller, Permission.MANAGE_ENROLLMENTS, e.getCohort()));
-        }
-
-        String fromCohort = current.map(e -> e.getCohort().getName()).orElse(null);
-        current.ifPresent(e -> {
-            e.setActive(false);
-            cohortEnrollmentRepository.save(e);
-        });
-
-        // (student, cohort) is unique, so a student returning to an old cohort
-        // reactivates that row rather than inserting a new one.
-        CohortEnrollment enrollment = cohortEnrollmentRepository.findByStudentAndCohort(student, target)
-                .orElseGet(() -> {
-                    CohortEnrollment fresh = new CohortEnrollment();
-                    fresh.setStudent(student);
-                    fresh.setCohort(target);
-                    return fresh;
-                });
-        enrollment.setActive(true);
-        enrollment.setEnrolledAt(LocalDateTime.now());
-        CohortEnrollment saved = cohortEnrollmentRepository.save(enrollment);
-        backfillOpenAssignments(student, target);
-
-        domainEvents.publish(new StudentCohortChangedEvent(target.getInstitution().getId(), caller.getId(),
-                student.getId(), fromCohort, target.getName(), target.getPublicId()));
-        auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.UPDATE,
-                "CohortEnrollment", saved.getPublicId(),
-                fromCohort == null ? null : "{\"cohort\":" + json(fromCohort) + "}",
-                "{\"cohort\":" + json(target.getName()) + "}");
-        log.info("Student {} by admin: studentPublicId={}, from={}, to={}, by={}",
-                fromCohort == null ? "enrolled" : "moved", student.getPublicId(),
-                fromCohort, target.getPublicId(), caller.getPublicId());
-        return saved;
     }
 
     // A student joining after assignments in this cohort were already

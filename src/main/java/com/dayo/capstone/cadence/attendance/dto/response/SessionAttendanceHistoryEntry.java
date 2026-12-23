@@ -15,5 +15,8 @@ public record SessionAttendanceHistoryEntry(
         LocalDate date,
         String subjectName,
         String status,
-        LocalDateTime markedAt
+        LocalDateTime markedAt,
+        // Which of the student's cohorts this session belongs to.
+        UUID cohortPublicId,
+        String cohortName
 ) {}

@@ -1,5 +1,8 @@
 package com.dayo.capstone.cadence.notification.service;
 
+import com.dayo.capstone.cadence.user.enums.Role;
+import com.dayo.capstone.cadence.common.enums.Permission;
+import com.dayo.capstone.cadence.common.event.StudentAddedToAnotherCohortEvent;
 import com.dayo.capstone.cadence.common.event.AnnouncementPostedEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentDueSoonEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentOverdueEvent;
@@ -41,6 +44,8 @@ public class NotificationListener {
     private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm");
 
     private final NotificationService notifications;
+    private final com.dayo.capstone.cadence.institution.repository.MembershipRepository membershipRepository;
+    private final com.dayo.capstone.cadence.admin.repository.UserAdminRoleAssignmentRepository adminGrants;
 
     @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -64,6 +69,29 @@ public class NotificationListener {
                         : "You've been moved from " + e.fromCohortName() + " to " + e.toCohortName()
                           + ". Your attendance and work in " + e.fromCohortName() + " are kept.",
                 "/dashboard/student", null)));
+    }
+
+    // To the institution's owners and anyone with MANAGE_COHORTS for either cohort
+    // (a cohort-scoped grant only when it's one of these). The student is left
+    // out; deliver() drops the actor and anyone suspended or deleted.
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(StudentAddedToAnotherCohortEvent e) {
+        handle(e, () -> {
+            List<Long> cohortIds = new java.util.ArrayList<>(e.otherCohortIds());
+            cohortIds.add(e.cohortId());
+            java.util.Set<Long> to = new java.util.LinkedHashSet<>(
+                    membershipRepository.findActiveUserIdsWithRole(e.institutionId(), Role.SUPER_ADMIN));
+            to.addAll(adminGrants.findHoldersForCohorts(e.institutionId(), Permission.MANAGE_COHORTS, cohortIds));
+            to.remove(e.studentId());
+            String others = String.join(" and ", e.otherCohortNames());
+            return to.stream().map(id -> new Draft(
+                    id, NotificationType.STUDENT_ADDED_TO_ANOTHER_COHORT,
+                    e.studentName() + " joined " + e.cohortName(),
+                    e.studentName() + " is now in " + e.cohortName() + " as well as " + others + ".",
+                    notifications.personRoute(id, e.institutionId(), e.studentPublicId()), e.studentPublicId()))
+                    .toList();
+        });
     }
 
     @Async("eventExecutor")

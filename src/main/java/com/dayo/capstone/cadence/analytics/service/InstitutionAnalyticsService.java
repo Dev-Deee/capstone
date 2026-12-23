@@ -140,14 +140,12 @@ public class InstitutionAnalyticsService {
     }
 
     /**
-     * The student's active cohort in {@code institution} (one per institution;
-     * the student may be in a cohort elsewhere too, which this never returns).
+     * The student's active enrollments in {@code institution}, oldest first (a
+     * student may hold several; ones at other institutions are never returned).
      */
     @Transactional(readOnly = true)
-    public Optional<Cohort> activeCohortIn(com.dayo.capstone.cadence.user.model.User student, Institution institution) {
-        return enrollmentRepository.findActiveInInstitution(student, institution.getId())
-                .map(CohortEnrollment::getCohort)
-                .map(c -> { c.getName(); return c; });
+    public List<CohortEnrollment> activeEnrollmentsIn(com.dayo.capstone.cadence.user.model.User student, Institution institution) {
+        return enrollmentRepository.findActiveInInstitution(student, institution.getId());
     }
 
     private static Set<Long> enrolledBy(List<CohortEnrollment> enrollments, LocalDateTime moment) {

@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.user.dto.response;
 
+import java.util.List;
 import com.dayo.capstone.cadence.user.enums.Role;
 import lombok.Builder;
 
@@ -27,7 +28,11 @@ public record UserResponse(
         LocalDateTime createdAt,
         UUID cohortPublicId,
         String cohortName,
+        // Every active cohort here, oldest first (a student may hold several).
+        List<CohortRef> cohorts,
         String institutionStudentId,
         boolean active,
         boolean accountPending
-) {}
+) {
+    public record CohortRef(UUID publicId, String name) {}
+}

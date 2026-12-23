@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.assignment.controller;
 
+import org.springframework.web.bind.annotation.RequestParam;
 import com.dayo.capstone.cadence.assignment.dto.response.SubmissionResponse;
 import com.dayo.capstone.cadence.assignment.enums.SubmissionType;
 import com.dayo.capstone.cadence.assignment.service.SubmissionService;
@@ -66,10 +67,11 @@ public class SubmissionController {
     @PreAuthorize("hasRole('STUDENT')")
     @GetMapping("/mine")
     public ResponseEntity<List<SubmissionResponse>> getMine(
-            @AuthenticationPrincipal CadencePrincipal principal
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @RequestParam(required = false) UUID cohortPublicId // default: all my cohorts here
     ) {
         User student = userService.findEntityByPublicId(principal.userPublicId());
-        return ResponseEntity.ok(submissionService.getMine(student));
+        return ResponseEntity.ok(submissionService.getMine(student, cohortPublicId));
     }
 
     @PreAuthorize("hasRole('STUDENT')")

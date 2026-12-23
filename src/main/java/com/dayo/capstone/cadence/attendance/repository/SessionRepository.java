@@ -27,7 +27,7 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     List<Session> findByFacilitatorAndCohortAndSubjectOrderByCreatedAtDesc(User facilitator, Cohort cohort, Subject subject);
     List<Session> findByCohortAndSubjectOrderByCreatedAtDesc(Cohort cohort, Subject subject);
 
-    // A student's class history — every session for their cohort since they enrolled.
+    // A student's class history in one of their cohorts — every session since they enrolled in it.
     @Query("SELECT s FROM Session s WHERE s.cohort = :cohort AND s.createdAt >= :since ORDER BY s.createdAt DESC")
     List<Session> findByCohortSince(@Param("cohort") Cohort cohort, @Param("since") LocalDateTime since);
 }

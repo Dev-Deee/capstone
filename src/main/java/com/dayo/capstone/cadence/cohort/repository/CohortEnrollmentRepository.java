@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.cohort.repository;
 
+import java.util.UUID;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import com.dayo.capstone.cadence.cohort.model.Cohort;
@@ -12,12 +13,14 @@ import java.util.Optional;
 
 public interface CohortEnrollmentRepository extends JpaRepository<CohortEnrollment, Long> {
     Optional<CohortEnrollment> findByStudentAndCohort(User student, Cohort cohort);
-    // One active enrollment per student per institution: a student can be in a
-    // cohort at each institution they belong to. Always ask within one institution.
-    @Query("SELECT e FROM CohortEnrollment e WHERE e.student = :student AND e.isActive = true "
-            + "AND e.cohort.institution.id = :institutionId")
-    Optional<CohortEnrollment> findActiveInInstitution(@Param("student") User student,
-                                                       @Param("institutionId") Long institutionId);
+    // Any enrollment, active or ended: has this student ever been in this cohort here?
+    boolean existsByStudentAndCohort_PublicIdAndCohort_Institution_Id(User student, UUID cohortPublicId, Long institutionId);
+    // A student's active enrollments in one institution, oldest first. A student
+    // may hold several cohorts per institution; (student, cohort) stays unique.
+    @Query("SELECT e FROM CohortEnrollment e JOIN FETCH e.cohort c WHERE e.student = :student AND e.isActive = true "
+            + "AND c.institution.id = :institutionId ORDER BY e.enrolledAt ASC, e.id ASC")
+    List<CohortEnrollment> findActiveInInstitution(@Param("student") User student,
+                                                   @Param("institutionId") Long institutionId);
     long countByCohortAndIsActiveTrue(Cohort cohort);
     List<CohortEnrollment> findByCohortAndIsActiveTrue(Cohort cohort);
 }

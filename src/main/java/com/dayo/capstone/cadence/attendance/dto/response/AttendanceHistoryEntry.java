@@ -11,5 +11,8 @@ public record AttendanceHistoryEntry(
         UUID sessionPublicId,
         LocalDate date,
         String status,          // "PRESENT" or "ABSENT"
-        LocalDateTime checkedInAt
+        LocalDateTime checkedInAt,
+        // Which of the student's cohorts this resumption day belongs to.
+        UUID cohortPublicId,
+        String cohortName
 ) {}

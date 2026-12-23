@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.controller;
 
+import org.springframework.web.bind.annotation.RequestParam;
 import com.dayo.capstone.cadence.attendance.dto.request.MarkResumptionAttendanceRequest;
 import com.dayo.capstone.cadence.attendance.dto.response.AttendanceHistoryEntry;
 import com.dayo.capstone.cadence.attendance.dto.response.AttendanceSummaryResponse;
@@ -45,19 +46,21 @@ public class ResumptionAttendanceRecordController {
     @PreAuthorize("hasRole('STUDENT')")
     @GetMapping("/me/summary")
     public ResponseEntity<AttendanceSummaryResponse> getMySummary(
-            @AuthenticationPrincipal CadencePrincipal principal
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @RequestParam(required = false) UUID cohortPublicId // default: all my cohorts here
     ) {
         User student = userService.findEntityByPublicId(principal.userPublicId());
-        return ResponseEntity.ok(resumptionAttendanceRecordService.getAttendanceSummary(student));
+        return ResponseEntity.ok(resumptionAttendanceRecordService.getAttendanceSummary(student, cohortPublicId));
     }
 
     @PreAuthorize("hasRole('STUDENT')")
     @GetMapping("/me/history")
     public ResponseEntity<List<AttendanceHistoryEntry>> getMyHistory(
-            @AuthenticationPrincipal CadencePrincipal principal
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @RequestParam(required = false) UUID cohortPublicId // default: all my cohorts here
     ) {
         User student = userService.findEntityByPublicId(principal.userPublicId());
-        return ResponseEntity.ok(resumptionAttendanceRecordService.getAttendanceHistory(student));
+        return ResponseEntity.ok(resumptionAttendanceRecordService.getAttendanceHistory(student, cohortPublicId));
     }
 
     // PRD Section 6.12 — the biometric step after the code was accepted.
