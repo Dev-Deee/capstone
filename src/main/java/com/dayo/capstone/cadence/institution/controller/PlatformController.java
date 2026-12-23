@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.institution.controller;
 
+import com.dayo.capstone.cadence.audit.service.PlatformAccessAuditService;
 import com.dayo.capstone.cadence.institution.dto.request.ChangeInstitutionStatusRequest;
 import com.dayo.capstone.cadence.institution.dto.response.PlatformInstitutionRow;
 import com.dayo.capstone.cadence.institution.dto.response.PlatformOverview;
@@ -27,15 +28,21 @@ public class PlatformController {
 
     private final PlatformService platformService;
     private final UserService userService;
+    private final PlatformAccessAuditService platformAccessAudit;
 
     @GetMapping("/overview")
     public ResponseEntity<PlatformOverview> overview() {
         return ResponseEntity.ok(platformService.overview());
     }
 
+    // Shows each institution's owner name and email: recorded as PLATFORM_ACCESS
+    // on every institution listed. The overview above is counts only.
     @GetMapping("/institutions")
-    public ResponseEntity<List<PlatformInstitutionRow>> institutions() {
-        return ResponseEntity.ok(platformService.institutions());
+    public ResponseEntity<List<PlatformInstitutionRow>> institutions(@AuthenticationPrincipal CadencePrincipal principal) {
+        List<PlatformInstitutionRow> rows = platformService.institutions();
+        platformAccessAudit.record(userService.findEntityByPublicId(principal.userPublicId()),
+                rows.stream().map(PlatformInstitutionRow::publicId).toList(), "institutions");
+        return ResponseEntity.ok(rows);
     }
 
     @PatchMapping("/institutions/{publicId}/status")

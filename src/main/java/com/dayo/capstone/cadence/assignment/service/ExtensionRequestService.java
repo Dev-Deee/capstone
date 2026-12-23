@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.assignment.service;
 
+import com.dayo.capstone.cadence.audit.service.AuditLogService;
+import com.dayo.capstone.cadence.audit.enums.AuditAction;
 import com.dayo.capstone.cadence.common.tenant.TenantGuard;
 import com.dayo.capstone.cadence.assignment.dto.request.CreateExtensionRequestRequest;
 import com.dayo.capstone.cadence.assignment.dto.request.ReviewExtensionRequest;
@@ -28,6 +30,7 @@ public class ExtensionRequestService {
 
     private final ExtensionRequestRepository extensionRequestRepository;
     private final SubmissionService submissionService;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public ExtensionRequestResponse requestExtension(UUID submissionPublicId, User student,
@@ -80,6 +83,14 @@ public class ExtensionRequestService {
         extensionRequest.setReviewNote(request.getReviewNote());
 
         ExtensionRequest saved = extensionRequestRepository.save(extensionRequest);
+        // The decision and the deadline it grants; the student's reason and the
+        // reviewer's note stay on the request, not in the audit trail.
+        boolean approved = saved.getStatus() == ExtensionRequestStatus.APPROVED;
+        auditLogService.log(reviewer.getPublicId(), reviewer.getRoles().toString(),
+                approved ? AuditAction.APPROVE : AuditAction.DENY, "ExtensionRequest", saved.getPublicId(),
+                "{\"status\":\"PENDING_APPROVAL\"}",
+                "{\"status\":\"" + saved.getStatus() + "\""
+                        + (approved ? ",\"newDeadline\":\"" + saved.getRequestedNewDeadline() + "\"" : "") + "}");
         log.info("Extension request reviewed: publicId={}, decision={}, reviewerPublicId={}",
                 saved.getPublicId(), saved.getStatus(), reviewer.getPublicId());
 

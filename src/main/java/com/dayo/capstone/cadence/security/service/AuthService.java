@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.security.service;
 
+import com.dayo.capstone.cadence.security.model.RefreshToken;
+import java.util.Optional;
 import com.dayo.capstone.cadence.audit.enums.AuditAction;
 import com.dayo.capstone.cadence.audit.service.AuditLogService;
 import com.dayo.capstone.cadence.cohort.model.CohortInviteCode;
@@ -182,9 +184,14 @@ public class AuthService {
 
     @Transactional
     public void logout(String rawAccessToken, String rawRefreshToken) {
+        UUID who = null;
+        String role = null;
         try {
             Claims claims = jwtService.verifyToken(rawAccessToken);
             String jti = jwtService.extractJti(claims);
+            who = UUID.fromString(claims.getSubject());
+            role = Boolean.TRUE.equals(claims.get("pa", Boolean.class)) ? "[PLATFORM_ADMIN]"
+                    : String.valueOf(claims.get("roles", List.class));
 
             BlacklistedToken blacklisted = new BlacklistedToken();
             blacklisted.setJti(jti);
@@ -196,11 +203,26 @@ public class AuthService {
         }
 
         String hash = jwtService.hashToken(rawRefreshToken);
-        refreshTokenRepository.findByTokenHash(hash).ifPresent(token -> {
+        // Only a refresh token this call revokes: one already revoked means this
+        // session was already signed out, so a repeat logout records nothing.
+        Optional<RefreshToken> refresh = refreshTokenRepository.findByTokenHash(hash).filter(t -> !t.isRevoked());
+        refresh.ifPresent(token -> {
             token.setRevoked(true);
             token.setRevokedAt(LocalDateTime.now());
             refreshTokenRepository.save(token);
         });
+
+        // Recorded once per session, when its refresh token is revoked here. The
+        // actor is whoever the access token names, else the refresh token's owner.
+        // Details hold nothing: no token values.
+        if (refresh.isPresent()) {
+            if (who == null) {
+                User owner = refresh.get().getUser();
+                who = owner.getPublicId();
+                role = owner.isPlatformAdmin() ? "[PLATFORM_ADMIN]" : owner.getRoles().toString();
+            }
+            auditLogService.log(who, role, AuditAction.LOGOUT, "User", who);
+        }
 
         log.info("Logout completed: refresh token revoked, access token blacklisted");
     }
@@ -226,8 +248,9 @@ public class AuthService {
 
     /**
      * Moves the caller's session into another institution they belong to.
-     * Platform admins get no exception: overseeing the platform never grants
-     * access to an institution's data.
+     * Platform admins get no exception: they can't enter an institution. What
+     * the platform console shows of an institution's data (owner contact,
+     * override flags routed to them) is recorded as PLATFORM_ACCESS.
      */
     @Transactional
     public AuthResponse switchInstitution(UUID userPublicId, UUID institutionPublicId, String userAgent, String ipAddress) {
