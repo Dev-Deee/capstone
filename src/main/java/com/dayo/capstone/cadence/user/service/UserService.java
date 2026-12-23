@@ -87,11 +87,14 @@ public class UserService {
                 .toList();
     }
 
-    // Students actively enrolled in any cohort the facilitator actively teaches.
+    // Students actively enrolled in any cohort the facilitator actively teaches
+    // in the institution this request acts in.
     @Transactional(readOnly = true)
     public List<UserResponse> getStudentsForFacilitator(User facilitator) {
+        Long here = TenantContext.institutionId();
         return facilitatorCohortRepository.findByFacilitatorAndIsActiveTrue(facilitator).stream()
                 .map(FacilitatorCohort::getCohort)
+                .filter(c -> here != null && c.getInstitution().getId().equals(here))
                 .distinct()
                 .flatMap(cohort -> cohortEnrollmentRepository.findByCohortAndIsActiveTrue(cohort).stream())
                 .map(CohortEnrollment::getStudent)
@@ -157,7 +160,12 @@ public class UserService {
     }
 
     private boolean teachesStudent(User facilitator, User target) {
-        if (!target.getRoles().equals(java.util.Set.of(Role.STUDENT))) return false;
+        // Roles from the target's membership here even while it's suspended
+        // (getRoles() omits suspended ones), so a facilitator can restore a
+        // student they suspended.
+        boolean studentOnly = target.membershipIn(TenantContext.institutionId())
+                .map(m -> m.getRoles().equals(java.util.Set.of(Role.STUDENT))).orElse(false);
+        if (!studentOnly) return false;
         return cohortEnrollmentRepository.findByStudentAndIsActiveTrue(target)
                 .map(e -> facilitatorCohortRepository.existsByFacilitatorAndCohortAndIsActiveTrue(facilitator, e.getCohort()))
                 .orElse(false);
