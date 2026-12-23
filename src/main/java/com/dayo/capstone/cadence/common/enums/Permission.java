@@ -14,5 +14,8 @@ public enum Permission {
     MANAGE_COURSES,
     // PRD Section 6.6: review facilitators' override-rate flags
     // (institution-wide, or for the cohorts the facilitator taught).
-    REVIEW_ATTENDANCE_OVERRIDES
+    REVIEW_ATTENDANCE_OVERRIDES,
+    // PRD Sections 13.3 and 14: see and act on at-risk attendance flags
+    // (institution-wide, or for the granted cohorts), and be told of new ones.
+    VIEW_AT_RISK_FLAGS
 }

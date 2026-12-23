@@ -25,4 +25,9 @@ public interface FacilitatorCohortRepository extends JpaRepository<FacilitatorCo
 
     // Add — checks ANY active assignment to the cohort, regardless of subject
     boolean existsByFacilitatorAndCohortAndIsActiveTrue(User facilitator, Cohort cohort);
+
+    // Facilitators currently teaching this subject in this cohort.
+    @Query("SELECT fc.facilitator.id FROM FacilitatorCohort fc WHERE fc.isActive = true "
+            + "AND fc.cohort.id = :cohortId AND fc.subject.id = :subjectId")
+    List<Long> findActiveFacilitatorIds(@Param("cohortId") Long cohortId, @Param("subjectId") Long subjectId);
 }

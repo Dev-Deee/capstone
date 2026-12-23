@@ -23,4 +23,9 @@ public interface CohortEnrollmentRepository extends JpaRepository<CohortEnrollme
                                                    @Param("institutionId") Long institutionId);
     long countByCohortAndIsActiveTrue(Cohort cohort);
     List<CohortEnrollment> findByCohortAndIsActiveTrue(Cohort cohort);
+
+    // Serialises the at-risk evaluation of one student in one cohort (AtRiskDetectionService).
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM CohortEnrollment e WHERE e.id = :id")
+    Optional<CohortEnrollment> lockById(@Param("id") Long id);
 }

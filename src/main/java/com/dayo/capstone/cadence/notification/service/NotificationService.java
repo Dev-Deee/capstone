@@ -150,6 +150,15 @@ public class NotificationService {
                 + "/override-reviews/" + flagPublicId;
     }
 
+    // Where a recipient opens the at-risk attendance flags (PRD 13.3): owners and
+    // admins in their area, facilitators in theirs.
+    public String atRiskRoute(Long viewerId, Long institutionId) {
+        var roles = membershipRepository.findReachableRoles(viewerId, institutionId);
+        if (roles.contains(com.dayo.capstone.cadence.user.enums.Role.SUPER_ADMIN)) return "/dashboard/super-admin/at-risk";
+        if (roles.contains(com.dayo.capstone.cadence.user.enums.Role.ADMIN)) return "/dashboard/admin/at-risk";
+        return "/dashboard/facilitator/at-risk";
+    }
+
     private boolean isOwner(Long viewerId, Long institutionId) {
         return membershipRepository.findReachableRoles(viewerId, institutionId).contains(
                 com.dayo.capstone.cadence.user.enums.Role.SUPER_ADMIN);

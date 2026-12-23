@@ -30,4 +30,11 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     // A student's class history in one of their cohorts — every session since they enrolled in it.
     @Query("SELECT s FROM Session s WHERE s.cohort = :cohort AND s.createdAt >= :since ORDER BY s.createdAt DESC")
     List<Session> findByCohortSince(@Param("cohort") Cohort cohort, @Param("since") LocalDateTime since);
+
+    // Class sessions in this cohort started since {@code since} that have ended:
+    // closed by someone, or past their expiry.
+    @Query("SELECT s FROM Session s JOIN FETCH s.subject WHERE s.cohort.id = :cohortId AND s.createdAt >= :since "
+            + "AND (s.closedAt IS NOT NULL OR s.expiresAt < :now) ORDER BY s.createdAt, s.id")
+    List<Session> findEndedSince(@Param("cohortId") Long cohortId, @Param("since") java.time.LocalDateTime since,
+                                 @Param("now") java.time.LocalDateTime now);
 }

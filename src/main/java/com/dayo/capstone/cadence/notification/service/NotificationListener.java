@@ -4,6 +4,7 @@ import com.dayo.capstone.cadence.user.enums.Role;
 import com.dayo.capstone.cadence.common.enums.Permission;
 import com.dayo.capstone.cadence.common.event.StudentAddedToAnotherCohortEvent;
 import com.dayo.capstone.cadence.common.event.OverrideReviewFlaggedEvent;
+import com.dayo.capstone.cadence.common.event.AttendanceFlaggedEvent;
 import com.dayo.capstone.cadence.common.event.AnnouncementPostedEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentDueSoonEvent;
 import com.dayo.capstone.cadence.common.event.AssignmentOverdueEvent;
@@ -107,6 +108,22 @@ public class NotificationListener {
                         + " days is above the review level. Open the flag to see the figures.",
                 notifications.overrideReviewRoute(id, e.institutionId(), e.flagPublicId()), e.flagPublicId()))
                 .toList());
+    }
+
+    // PRD 12 "Attendance flagged": one notification per recipient per night,
+    // with counts and cohort names only. Neutral wording (PRD 6.6).
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(AttendanceFlaggedEvent e) {
+        handle(e, () -> e.summaries().entrySet().stream().map(entry -> {
+            AttendanceFlaggedEvent.Summary s = entry.getValue();
+            String who = s.students() == 1 ? "1 student" : s.students() + " students";
+            return new Draft(entry.getKey(), NotificationType.AT_RISK_FLAG_RAISED,
+                    "Attendance patterns worth a look",
+                    who + " in " + String.join(", ", s.cohortNames()) + (s.students() == 1 ? " has" : " have")
+                            + " a new attendance pattern worth a look. Open the list to see who and why.",
+                    notifications.atRiskRoute(entry.getKey(), e.institutionId()), null);
+        }).toList());
     }
 
     @Async("eventExecutor")

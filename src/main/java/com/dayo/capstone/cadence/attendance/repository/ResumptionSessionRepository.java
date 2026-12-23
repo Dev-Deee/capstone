@@ -34,4 +34,11 @@ public interface ResumptionSessionRepository extends JpaRepository<ResumptionSes
     List<ResumptionSession> findByCohortSince(
             @Param("cohort") Cohort cohort,
             @Param("since") LocalDate since);
+
+    // Daily resumption sessions for this cohort from {@code from} that have ended
+    // (closed, or past their expiry).
+    @Query("SELECT r FROM ResumptionSession r WHERE r.cohort.id = :cohortId AND r.resumptionDate >= :from "
+            + "AND (r.closedAt IS NOT NULL OR r.expiresAt < :now) ORDER BY r.resumptionDate")
+    List<ResumptionSession> findEndedSince(@Param("cohortId") Long cohortId, @Param("from") java.time.LocalDate from,
+                                           @Param("now") java.time.LocalDateTime now);
 }
