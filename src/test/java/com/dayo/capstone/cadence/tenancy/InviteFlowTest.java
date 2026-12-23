@@ -82,7 +82,7 @@ class InviteFlowTest extends IntegrationTestBase {
         String raw = rawInvite(email, Role.FACILITATOR);
         assertThat(get("/api/invites/" + raw, null).body().get("accountExists").asBoolean()).isFalse();
 
-        Resp r = call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", PASSWORD), null);
+        Resp r = call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", PASSWORD, "consentGiven", true), null);
         assertThat(r.status()).isEqualTo(200);
         User created = userRepository.findByEmailIgnoreCase(email).orElseThrow();
         assertThat(membershipRepository.findByUserAndInstitution(created, inst).orElseThrow().getRoles()).containsExactly(Role.FACILITATOR);
@@ -98,7 +98,7 @@ class InviteFlowTest extends IntegrationTestBase {
         String raw = rawInvite(person.getEmail(), Role.FACILITATOR);
         assertThat(get("/api/invites/" + raw, null).body().get("accountExists").asBoolean()).isTrue();
         // The set-a-password path is refused for an existing account…
-        assertThat(call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", "Another-Pass-1!"), null).status()).isEqualTo(409);
+        assertThat(call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", "Another-Pass-1!", "consentGiven", true), null).status()).isEqualTo(409);
         // …they accept signed in instead.
         Resp r = call("POST", "/api/invites/accept", Map.of("token", raw), login(person));
         assertThat(r.status()).isEqualTo(200);

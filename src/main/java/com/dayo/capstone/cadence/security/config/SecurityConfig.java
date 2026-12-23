@@ -74,6 +74,8 @@ public class SecurityConfig {
                         // Invite preview is public (the token is the secret); accepting
                         // as an existing account (POST /api/invites/accept) is not.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/invites/*").permitAll()
+                        // The current privacy-notice version, shown with every consent box.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/consent/version").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

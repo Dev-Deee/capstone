@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.security.service;
 
+import com.dayo.capstone.cadence.consent.ConsentService;
+
 import com.dayo.capstone.cadence.admin.model.AdminRole;
 import com.dayo.capstone.cadence.admin.model.UserAdminRoleAssignment;
 import com.dayo.capstone.cadence.admin.repository.AdminRoleRepository;
@@ -83,6 +85,7 @@ public class InviteService {
     private final PasswordEncoder passwordEncoder;
     private final SessionTokenService sessionTokenService;
     private final AuditLogService auditLogService;
+    private final ConsentService consentService;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -214,6 +217,11 @@ public class InviteService {
 
     @Transactional
     public AuthResponse acceptAsNewAccount(AcceptStaffInviteRequest request, String userAgent, String ipAddress) {
+        // Creating an account means agreeing to the privacy notice, as at sign-up.
+        if (!Boolean.TRUE.equals(request.getConsentGiven())) {
+            throw new IllegalArgumentException("Consent is required to create your account");
+        }
+        consentService.requireCurrentIfGiven(request.getConsentVersion());
         StaffInviteToken invite = findValid(request.getToken());
         if (activeAccount(invite).isPresent()) {
             throw new ConflictException("You already have a Cadence account. Sign in with it to accept this invite.");
@@ -235,6 +243,7 @@ public class InviteService {
         user.setAccountPending(false);
         user.setEmailVerified(true); // following the emailed link verifies the address
         user = userRepository.save(user);
+        consentService.recordAtAccountCreation(user);
 
         grant(invite, user);
         log.info("Invite accepted (new account): userPublicId={}, institutionPublicId={}",

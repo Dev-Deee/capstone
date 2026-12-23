@@ -54,6 +54,7 @@ public class UserService {
     private final MembershipService membershipService;
     private final FacilitatorCohortRepository facilitatorCohortRepository;
     private final PhoneVerificationService phoneVerificationService;
+    private final com.dayo.capstone.cadence.consent.ConsentPolicy consentPolicy;
 
     @Transactional
     public UserResponse updateProfileImage(UUID userPublicId, byte[] imageBytes, String filename) {
@@ -358,6 +359,8 @@ public class UserService {
                 .webAuthnCapable(user.isWebAuthnCapable())
                 .roles(user.getRoles())
                 .consentGiven(user.isConsentGiven())
+                .consentRequired(consentPolicy.consentRequired(user))
+                .gpsConsentGiven(user.isGpsConsentGiven())
                 .createdAt(user.getCreatedAt())
                 .cohortPublicId(cohortPublicId)
                 .cohorts(cohorts)

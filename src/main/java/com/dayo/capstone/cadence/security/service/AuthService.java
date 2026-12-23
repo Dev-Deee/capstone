@@ -2,6 +2,8 @@ package com.dayo.capstone.cadence.security.service;
 
 import com.dayo.capstone.cadence.security.model.RefreshToken;
 import java.util.Optional;
+import com.dayo.capstone.cadence.consent.ConsentService;
+
 import com.dayo.capstone.cadence.audit.enums.AuditAction;
 import com.dayo.capstone.cadence.audit.service.AuditLogService;
 import com.dayo.capstone.cadence.cohort.model.CohortInviteCode;
@@ -55,6 +57,7 @@ public class AuthService {
     private final CohortEnrollmentService cohortEnrollmentService;
     private final MembershipService membershipService;
     private final SessionTokenService sessionTokenService;
+    private final ConsentService consentService;
     private final InstitutionRepository institutionRepository;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -77,6 +80,7 @@ public class AuthService {
         if (!Boolean.TRUE.equals(request.getConsentGiven())) {
             throw new IllegalArgumentException("Consent is required to register");
         }
+        consentService.requireCurrentIfGiven(request.getConsentVersion());
 
         CohortInviteCode invite = cohortInviteCodeService.resolveRedeemable(request.getInviteCode());
 
@@ -88,13 +92,11 @@ public class AuthService {
         user.setPhoneNumber(request.getPhoneNumber());
         user.setInstitutionStudentId(request.getInstitutionStudentId());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setConsentGiven(true);
-        user.setConsentTimestamp(LocalDateTime.now());
-        user.setConsentVersion("v1");
         user.setAccountPending(false); // self-registered students are active immediately
         user.setEmailVerified(false);  // but must verify email before their NEXT login
 
         User saved = userRepository.save(user);
+        consentService.recordAtAccountCreation(saved);
         // STUDENT is hardcoded — never derived from request or invite.
         Institution institution = invite.getCohort().getInstitution();
         membershipService.add(saved, institution, EnumSet.of(Role.STUDENT));

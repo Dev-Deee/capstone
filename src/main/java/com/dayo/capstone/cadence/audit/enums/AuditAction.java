@@ -12,17 +12,18 @@ package com.dayo.capstone.cadence.audit.enums;
  *   LOGIN, LOGIN_FAILED,
  *   ACCOUNT_LOCKED, LOGOUT   AuthService
  *   INSTITUTION_CREATED      a new institution founded
+ *   CONSENT_GIVEN,
+ *   CONSENT_WITHDRAWN        consent given or withdrawn, general or GPS (ConsentService;
+ *                            details hold the type and version only)
  *   PLATFORM_ACCESS          a platform admin reading one institution's data in the
  *                            platform console (they are never members and can't
  *                            enter an institution); at most once per admin per
  *                            institution per access-token lifetime (PlatformAccessAuditService)
  * Reserved:
  *   EXPORT                   report exports (PRD Section 10, Part B3)
- *   CONSENT_GIVEN,
- *   CONSENT_REVOKED          consent capture and withdrawal (PR #30)
  */
 public enum AuditAction {
     CREATE, UPDATE, DELETE, APPROVE, DENY, OVERRIDE, EXPORT,
-    LOGIN, LOGIN_FAILED, LOGOUT, CONSENT_GIVEN, CONSENT_REVOKED, ACCOUNT_LOCKED,
+    LOGIN, LOGIN_FAILED, LOGOUT, CONSENT_GIVEN, CONSENT_WITHDRAWN, ACCOUNT_LOCKED,
     INSTITUTION_CREATED, PLATFORM_ACCESS
 }

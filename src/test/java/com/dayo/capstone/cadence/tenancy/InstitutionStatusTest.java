@@ -202,7 +202,7 @@ class InstitutionStatusTest extends IntegrationTestBase {
 
         setStatus(inst, InstitutionStatus.SUSPENDED);
 
-        Resp r = call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", PASSWORD), null);
+        Resp r = call("POST", "/api/auth/accept-invite", Map.of("token", raw, "password", PASSWORD, "consentGiven", true), null);
         assertThat(r.status()).isEqualTo(403);
         // The whole acceptance rolled back: no membership, and the invite is still unused.
         assertThat(userRepository.findByEmailIgnoreCase(email)

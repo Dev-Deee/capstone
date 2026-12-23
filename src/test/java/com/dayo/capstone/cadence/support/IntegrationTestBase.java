@@ -79,6 +79,7 @@ public abstract class IntegrationTestBase {
     @LocalServerPort protected int port;
     @Autowired protected InstitutionRepository institutionRepository;
     @Autowired protected UserRepository userRepository;
+    @Autowired protected com.dayo.capstone.cadence.consent.ConsentPolicy consentPolicy;
     @Autowired protected MembershipRepository membershipRepository;
     @Autowired protected CohortRepository cohortRepository;
     @Autowired protected SubjectRepository subjectRepository;
@@ -115,7 +116,7 @@ public abstract class IntegrationTestBase {
         u.setPasswordHash(passwordEncoder.encode(PASSWORD));
         u.setEmailVerified(true);
         u.setAccountPending(false);
-        u.setConsentGiven(true);
+        consentPolicy.recordGeneral(u, LocalDateTime.now());
         return userRepository.save(u);
     }
 
@@ -235,10 +236,15 @@ public abstract class IntegrationTestBase {
     protected Resp get(String path, String token) { return call("GET", path, null, token); }
 
     protected Resp call(String method, String path, Object body, String token) {
+        return call(method, path, body, token, "cadence-tests");
+    }
+
+    /** As call(), from a named device: sessions are per user agent. */
+    protected Resp call(String method, String path, Object body, String token, String userAgent) {
         try {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                     .header("Content-Type", "application/json")
-                    .header("User-Agent", "cadence-tests");
+                    .header("User-Agent", userAgent);
             if (token != null) b.header("Authorization", "Bearer " + token);
             String payload = body == null ? "" : JSON.writeValueAsString(body);
             b.method(method, body == null && !method.equals("POST") && !method.equals("PUT") && !method.equals("PATCH")

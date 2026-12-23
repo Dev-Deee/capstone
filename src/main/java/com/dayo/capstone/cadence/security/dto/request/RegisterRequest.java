@@ -43,4 +43,7 @@ public class RegisterRequest {
 
     @NotNull(message = "Consent must be explicitly given")
     private Boolean consentGiven;
+
+    // Optional: the privacy-notice version shown with the consent box; if sent, it must be current.
+    private String consentVersion;
 }

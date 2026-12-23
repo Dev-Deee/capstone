@@ -9,6 +9,11 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByPublicId(UUID publicId);
+
+    // Serialises consent changes for one user: a double-click or two tabs give one result and one audit row.
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from User u where u.publicId = :publicId")
+    Optional<User> findForUpdateByPublicId(@org.springframework.data.repository.query.Param("publicId") UUID publicId);
     Optional<User> findByEmail(String email);
     Optional<User> findByEmailIgnoreCase(String email);
     Optional<User> findByPhoneNumber(String phoneNumber);

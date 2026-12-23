@@ -24,6 +24,9 @@ public record UserResponse(
         boolean phoneVerificationAvailable,
         Set<Role> roles,
         boolean consentGiven,
+        // True when the user must (re)consent before using Cadence: show the consent screen.
+        boolean consentRequired,
+        boolean gpsConsentGiven,
         boolean webAuthnCapable,
         LocalDateTime createdAt,
         UUID cohortPublicId,

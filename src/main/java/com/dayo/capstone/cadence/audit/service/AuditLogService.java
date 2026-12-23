@@ -17,6 +17,7 @@ import java.util.UUID;
  * AuditAction says which values are recorded today and which are reserved for
  * features not built yet (exports; disputes will add their own value). The
  * before/after details never hold secrets: no passwords, tokens or codes.
+ * Consent changes carry only the consent type and notice version.
  */
 @Slf4j
 @Service

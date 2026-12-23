@@ -390,3 +390,28 @@ count against the limits, so the user can ask again straight away.
 forwarded headers at deployment, trusted from the reverse proxy only, before switching phone verification on.
 
 The `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) marks a production deployment: set it in production.
+
+## Consent
+
+Agreeing to the privacy notice is required to create an account, on every path: student
+registration, institution sign-up, and accepting a staff invite as a new account. Consent belongs to
+the person, so it's one state across every institution they're in. `GET /api/consent/version`
+(public) gives the notice's current version for the consent box; forms may send it back as
+`consentVersion`, and a stale one is refused (409) so a page left open across a change can't record
+agreement to old text.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONSENT_VERSION` | `v1` | The privacy notice's version. Raise it together with the notice's text in the web app. |
+
+- **Version raised**: anyone who agreed to an older version is asked again. They can sign in, but
+  until they agree, the API answers `403 {"code":"CONSENT_REQUIRED"}` to everything except their
+  profile (`GET /api/users/me`), `/api/consent/**`, deleting their account (`DELETE /api/users/me`)
+  and sign-out/refresh. Sign-in responses and `/api/users/me` carry `consentRequired`.
+- **Withdrawing** (`POST /api/consent/withdraw {"type":"GENERAL"}`) signs the person out on every
+  device and leaves the account in that same limited state: they can give consent again or delete
+  the account. It also withdraws GPS consent.
+- **GPS consent** (`{"type":"GPS"}`) is purpose-specific and optional. Its state is recorded;
+  check-in doesn't collect location yet, so withdrawing it changes nothing else and signs nobody out.
+- Giving or withdrawing twice (double-click, two tabs, two devices) changes nothing the second time.
+  Each change is audited as `CONSENT_GIVEN` / `CONSENT_WITHDRAWN` with the type and version only.

@@ -27,10 +27,12 @@ import java.util.stream.Collectors;
  * separate table; one row per user is the natural shape for "has this
  * person agreed to X, as of when, under which version."
  *
- * GPS consent (Section 6.5) and WebAuthn capability (Section 6.12)
- * fields were removed — both features are designed but not built;
- * re-add when either is actually implemented, rather than carrying
- * unused columns on the platform's most central entity in the meantime.
+ * Consent to the privacy notice is required to use Cadence: withdrawing it
+ * leaves an account that can only give consent again or delete itself (see
+ * ConsentPolicy). GPS consent (Section 6.5) is purpose-specific: its state is
+ * recorded, but check-in doesn't collect location yet, so withdrawing it
+ * changes nothing else. webAuthnCapable is set when a device registers a
+ * biometric credential (Section 6.12).
  */
 @Entity
 @Table(name = "app_user")
@@ -71,6 +73,17 @@ public class User extends BaseEntity {
     private boolean consentGiven = false;
     private LocalDateTime consentTimestamp;
     private String consentVersion;
+    // Set when the user withdraws consent; cleared when they give it again.
+    @Column(name = "consent_withdrawn_at")
+    private LocalDateTime consentWithdrawnAt;
+
+    // --- Section 6.5: GPS consent (state only; location isn't collected yet) ---
+    @Column(name = "gps_consent_given", nullable = false, columnDefinition = "boolean default false")
+    private boolean gpsConsentGiven = false;
+    @Column(name = "gps_consent_version")
+    private String gpsConsentVersion;
+    @Column(name = "gps_consent_timestamp")
+    private LocalDateTime gpsConsentTimestamp;
 
     // --- Section 18.1: right-to-erasure via soft-delete/anonymization ---
     private boolean isDeleted = false;

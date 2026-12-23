@@ -13,9 +13,24 @@ safe to run twice. Several of them rebuild the same constraint (`notification_ty
 the last one to run wins, so the order matters: it is filename order, which
 `MigrationConstraintsTest` checks.
 
-Main (`daa62cb`) is missing these five files. Steps 1 and 2 came before this release cycle.
-Run them too unless you know they already ran on production. There is no migration-tracking
-table to check, and both are safe to run again.
+Main (`daa62cb`) is missing these six files. Steps 1 and 2 came before this release cycle, and
+there's no migration-tracking table to show whether production already ran them. Steps 3 to 6 are
+safe to run twice. **Steps 1 and 2 are not, once later notification types exist.** Both only rebuild
+`notification_type_check`, and step 1's list predates the messaging types. On a database that
+already holds message or announcement notifications, step 1 fails with "check constraint … is
+violated by some row". It runs in a transaction, so the failure changes nothing.
+
+Check first. This query is read-only:
+
+```sql
+SELECT pg_get_constraintdef(oid) LIKE '%''NEW_MESSAGE''%'
+   AND pg_get_constraintdef(oid) LIKE '%''ANNOUNCEMENT_POSTED''%' AS messaging_types_listed
+FROM pg_constraint
+WHERE conrelid = 'notification'::regclass AND conname = 'notification_type_check';
+```
+
+- `t`: the messaging types are already listed. **Skip steps 1 and 2** and start at step 3.
+- `f`, or no row: run every step from step 1.
 
 ```bash
 # 1. (earlier) nudge notification types
@@ -29,13 +44,17 @@ psql ... < docker/migrations/2026-12-23_several-cohorts-alert.sql
 # 5. override monitoring: overridden_by column + backfill, new permission and notification type (#36)
 #    Must come after step 4. Prints how many overrides it filled and how many it left empty.
 psql ... < docker/migrations/2026-12-24_override-monitoring.sql
+# 6. consent: withdrawal and GPS consent columns; audit action CONSENT_REVOKED renamed CONSENT_WITHDRAWN (#30)
+#    Rebuilds audit_log_action_check, so it must be the last file to rebuild it.
+psql ... < docker/migrations/2026-12-25_consent.sql
 ```
 
 Before step 1, back up the database. After step 5, record the two numbers it prints. Rows it
 can't match stay empty, which is expected.
 
-When #30 (consent) is merged, its `2026-12-23_consent.sql` joins this list. Its place will be
-set and checked then, because it rebuilds `audit_log_action_check`.
+Step 6 changes one thing for existing accounts. People who joined by accepting a staff invite were
+never asked for consent. After this release they can still sign in, but they must agree to the privacy
+notice before using anything else.
 
 ## 2. Environment variables this release needs
 
@@ -47,7 +66,7 @@ marked: never in the repo, chat or logs.
 | `SPRING_PROFILES_ACTIVE` | `prod` | Marks production. It turns on the startup refusals below. |
 | `PII_HASH_SECRET` | random, **at least 32 characters**. **Secret.** | Key for the HMAC hashes of phone numbers and IPs (#40). The `prod` profile won't start without it. Keep it stable: changing it restarts the daily phone-code limits. Generate it with `openssl rand -base64 48`. |
 | `EMAIL_PROVIDER` | a real provider: `smtp`, `brevo-api`, `resend-api` or `mailjet-api`, plus the variables that provider needs (README, Email section) | The `prod` profile refuses the `log` provider, whether it was chosen or fell back because a setting was missing (#40). |
-| `CONSENT_VERSION` | e.g. `v1` | Arrives with #30. The privacy notice's version; raise it together with the notice text in the web app. Not read by develop yet. |
+| `CONSENT_VERSION` | `v1` (default) | The privacy notice's version (#30). Raise it together with the notice text in the web app: everyone who agreed to an older version is asked again. |
 
 These are already documented in the README and still apply:
 - The existing secrets: database, JWT and the seeded admins.

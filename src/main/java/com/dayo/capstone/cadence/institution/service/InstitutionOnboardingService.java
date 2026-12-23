@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.institution.service;
 
+import com.dayo.capstone.cadence.consent.ConsentService;
+
 import com.dayo.capstone.cadence.audit.enums.AuditAction;
 import com.dayo.capstone.cadence.audit.service.AuditLogService;
 import com.dayo.capstone.cadence.common.exception.ConflictException;
@@ -48,6 +50,7 @@ public class InstitutionOnboardingService {
     private final AuthService authService;
     private final SessionTokenService sessionTokenService;
     private final AuditLogService auditLogService;
+    private final ConsentService consentService;
 
     /** Brand-new person + brand-new institution, in one transaction. */
     @Transactional
@@ -55,6 +58,7 @@ public class InstitutionOnboardingService {
         if (!Boolean.TRUE.equals(request.getConsentGiven())) {
             throw new IllegalArgumentException("Consent is required to sign up");
         }
+        consentService.requireCurrentIfGiven(request.getConsentVersion());
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
             throw new ConflictException("An account with this email already exists. "
@@ -71,12 +75,10 @@ public class InstitutionOnboardingService {
         founder.setEmail(email);
         founder.setPhoneNumber(request.getPhoneNumber().trim());
         founder.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        founder.setConsentGiven(true);
-        founder.setConsentTimestamp(LocalDateTime.now());
-        founder.setConsentVersion("v1");
         founder.setAccountPending(false);
         founder.setEmailVerified(false); // signed in now; must verify before their next login
         founder = userRepository.save(founder);
+        consentService.recordAtAccountCreation(founder);
 
         membershipService.add(founder, institution, EnumSet.of(Role.SUPER_ADMIN));
         authService.sendEmailVerification(founder);

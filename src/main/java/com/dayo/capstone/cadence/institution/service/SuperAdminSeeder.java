@@ -38,6 +38,7 @@ public class SuperAdminSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final MembershipRepository membershipRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.dayo.capstone.cadence.consent.ConsentPolicy consentPolicy;
 
     @Value("${app.seed.super-admin.email}")
     private String superAdminEmail;
@@ -88,9 +89,7 @@ public class SuperAdminSeeder implements ApplicationRunner {
         user.setEmail(superAdminEmail);
         user.setPhoneNumber("0000000000");
         user.setPasswordHash(passwordEncoder.encode(superAdminPassword));
-        user.setConsentGiven(true);
-        user.setConsentTimestamp(LocalDateTime.now());
-        user.setConsentVersion("v1");
+        consentPolicy.recordGeneral(user, LocalDateTime.now()); // seeded account: no person agreed, so not audited
         user.setAccountPending(false);
         user.setEmailVerified(true);
         User saved = userRepository.save(user);
