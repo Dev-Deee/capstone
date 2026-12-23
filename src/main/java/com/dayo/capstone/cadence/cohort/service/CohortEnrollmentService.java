@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.cohort.service;
 
+import com.dayo.capstone.cadence.institution.repository.MembershipRepository;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.assignment.enums.AssignmentStatus;
 import com.dayo.capstone.cadence.assignment.model.Assignment;
@@ -36,13 +37,22 @@ public class CohortEnrollmentService {
     private final AdminPermissionService adminPermissionService;
     private final AuditLogService auditLogService;
     private final DomainEvents domainEvents;
+    private final MembershipRepository membershipRepository;
 
-    // Single entry point for "put a NEW student in this cohort" — used by
-    // self-registration (AuthService) and invite-code join (both of which
-    // guarantee the student has no active enrollment). Moving a student who is
-    // already in a cohort goes through assignByAdmin() instead.
+    // Single entry point for "put a student in this cohort" — used by
+    // self-registration, invite-code join and staff invites. A student has at
+    // most one active enrollment per institution (they may be in a cohort at
+    // each institution they belong to), so a second one here is refused.
+    // Moving a student between cohorts goes through assignByAdmin() instead.
     @Transactional
     public CohortEnrollment enroll(User student, Cohort cohort) {
+        lockStudentIn(student, cohort);
+        cohortEnrollmentRepository.findActiveInInstitution(student, cohort.getInstitution().getId())
+                .ifPresent(existing -> {
+                    throw new IllegalArgumentException(existing.getCohort().getId().equals(cohort.getId())
+                            ? "You are already enrolled in " + cohort.getName()
+                            : "You're already in a cohort at this institution. Ask an admin if you need to move.");
+                });
         CohortEnrollment enrollment = new CohortEnrollment();
         enrollment.setStudent(student);
         enrollment.setCohort(cohort);
@@ -52,8 +62,8 @@ public class CohortEnrollmentService {
         return saved;
     }
 
-    // Admin/super-admin enroll-or-move. The app assumes at most one active
-    // enrollment per student, so a move ends the current enrollment (history is
+    // Admin/super-admin enroll-or-move. At most one active enrollment per
+    // student per institution, so a move ends the current one there (history is
     // kept, PRD 18.3) and starts the new one from today — the late-joiner rule
     // then keeps earlier sessions/assignments out of the student's rates.
     // Students cannot do this themselves; joining by code refuses if already enrolled.
@@ -66,7 +76,10 @@ public class CohortEnrollmentService {
             throw new IllegalArgumentException("Student and cohort belong to different institutions");
         }
 
-        Optional<CohortEnrollment> current = cohortEnrollmentRepository.findByStudentAndIsActiveTrue(student);
+        lockStudentIn(student, target);
+        // Only this institution's enrollment moves; one elsewhere is untouched.
+        Optional<CohortEnrollment> current = cohortEnrollmentRepository
+                .findActiveInInstitution(student, target.getInstitution().getId());
         if (current.isPresent() && current.get().getCohort().getId().equals(target.getId())) {
             throw new IllegalArgumentException(student.getFullName() + " is already in " + target.getName());
         }
@@ -138,5 +151,11 @@ public class CohortEnrollmentService {
 
     private static String json(String v) {
         return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    // Two parallel enrollments for one student in one institution queue on the
+    // membership row, so the second sees the first and is refused.
+    private void lockStudentIn(User student, Cohort cohort) {
+        membershipRepository.lockByUserAndInstitution(student, cohort.getInstitution());
     }
 }
