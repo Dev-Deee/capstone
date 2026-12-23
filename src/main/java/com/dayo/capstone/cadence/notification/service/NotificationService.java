@@ -92,7 +92,10 @@ public class NotificationService {
 
         Set<Long> reachable = new HashSet<>(membershipRepository.findReachableUserIds(
                 event.institutionId(), wanted.stream().map(Draft::recipientId).collect(Collectors.toSet())));
-        List<Draft> toWrite = wanted.stream().filter(d -> reachable.contains(d.recipientId())).toList();
+        // Nothing reaches someone who withdrew consent (in-app, push or email).
+        Set<Long> withdrawn = reachable.isEmpty() ? Set.of() : new HashSet<>(userRepository.findConsentWithdrawnIds(reachable));
+        List<Draft> toWrite = wanted.stream()
+                .filter(d -> reachable.contains(d.recipientId()) && !withdrawn.contains(d.recipientId())).toList();
         if (toWrite.isEmpty()) return 0;
 
         Timestamp now = Timestamp.valueOf(LocalDateTime.now());

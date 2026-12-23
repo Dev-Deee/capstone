@@ -434,6 +434,13 @@ agreement to old text.
 - **Withdrawing** (`POST /api/consent/withdraw {"type":"GENERAL"}`) signs the person out on every
   device and leaves the account in that same limited state: they can give consent again or delete
   the account. It also withdraws GPS consent.
+- **While withdrawn, nothing is sent to them**: no in-app notifications (so no nudges, message or
+  announcement alerts), no push, no notification email, and no invitations. A staff invite to them is
+  refused (409, "This person can't receive invitations from Cadence right now."), and invite-code
+  emails and texts skip them (the result's `skipped` says how many). Password reset and email
+  verification still reach them, since they may need them to agree again or delete the account. They
+  stay on rosters and every record is kept. Someone who simply hasn't agreed yet (an invited account,
+  or a raised version) isn't withdrawn and still gets messages.
 - **GPS consent** (`{"type":"GPS"}`) is purpose-specific and optional. Its state is recorded;
   check-in doesn't collect location yet, so withdrawing it changes nothing else and signs nobody out.
 - Giving or withdrawing twice (double-click, two tabs, two devices) changes nothing the second time.

@@ -21,6 +21,7 @@ import com.dayo.capstone.cadence.security.service.EmailService;
 import com.dayo.capstone.cadence.security.service.SmsService;
 import com.dayo.capstone.cadence.user.enums.Role;
 import com.dayo.capstone.cadence.user.model.User;
+import com.dayo.capstone.cadence.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,6 +55,7 @@ public class CohortInviteCodeService {
     private final EmailService emailService;
     private final SmsService smsService;
     private final MembershipService membershipService;
+    private final UserRepository userRepository;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -143,12 +145,19 @@ public class CohortInviteCodeService {
         String smsBody = "Cadence: you're invited to join " + cohort.getName() + ". Invite code: " + code
                 + ". Sign up: " + signupLink + " (existing students: enter the code on your dashboard).";
 
-        emails.forEach(to -> emailService.send(to, subject, emailBody));
-        phones.forEach(to -> smsService.send(to, smsBody));
+        // People who withdrew consent get no invitations.
+        List<String> toEmail = emails.stream()
+                .filter(e -> userRepository.findByEmailIgnoreCase(e).map(u -> !u.isConsentWithdrawn()).orElse(true)).toList();
+        List<String> toText = phones.stream()
+                .filter(p -> userRepository.findByPhoneNumber(p).map(u -> !u.isConsentWithdrawn()).orElse(true)).toList();
+        int skipped = emails.size() - toEmail.size() + phones.size() - toText.size();
 
-        log.info("Invite code shared: cohortPublicId={}, emails={}, sms={}, by={}",
-                cohort.getPublicId(), emails.size(), phones.size(), caller.getPublicId());
-        return new InviteCodeSendResult(emails.size(), phones.size());
+        toEmail.forEach(to -> emailService.send(to, subject, emailBody));
+        toText.forEach(to -> smsService.send(to, smsBody));
+
+        log.info("Invite code shared: cohortPublicId={}, emails={}, sms={}, skipped={}, by={}",
+                cohort.getPublicId(), toEmail.size(), toText.size(), skipped, caller.getPublicId());
+        return new InviteCodeSendResult(toEmail.size(), toText.size(), skipped);
     }
 
     // An existing, logged-in student redeeming a code. A student may be in several
