@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.common.email;
 
+import org.springframework.core.env.Profiles;
+import org.springframework.core.env.Environment;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +14,9 @@ import java.time.Duration;
  * Picks the EmailSender from EMAIL_PROVIDER (log, smtp, brevo-api, resend-api, mailjet-api). Everything — provider, keys,
  * SMTP account, sender — comes from the environment (see the README's Email
  * section). A provider chosen without what it needs doesn't silently drop
- * mail: it falls back to the log sender with a loud WARN at startup.
+ * mail: it falls back to the log sender with a loud WARN at startup. In the
+ * prod profile the log sender (chosen, or fallen back to) refuses to start:
+ * production must never write mail to the log instead of sending it.
  */
 @Slf4j
 @Configuration
@@ -28,9 +32,19 @@ public class EmailSenderConfig {
             @Value("${app.email.api-base-url:}") String apiBaseUrl,
             @Value("${app.email.timeout-ms:5000}") long timeoutMs,
             @Value("${spring.mail.username:}") String smtpUsername,
-            JavaMailSender javaMailSender) {
-        return choose(provider, fromAddress, fromName, apiKey, apiSecret, apiBaseUrl, Duration.ofMillis(timeoutMs),
-                smtpUsername, javaMailSender);
+            JavaMailSender javaMailSender,
+            Environment environment) {
+        EmailSender sender = choose(provider, fromAddress, fromName, apiKey, apiSecret, apiBaseUrl,
+                Duration.ofMillis(timeoutMs), smtpUsername, javaMailSender);
+        requireRealSenderInProd(sender, environment);
+        return sender;
+    }
+
+    static void requireRealSenderInProd(EmailSender sender, Environment environment) {
+        if (sender instanceof LogEmailSender && environment.acceptsProfiles(Profiles.of("prod"))) {
+            throw new IllegalStateException("The prod profile can't use the log email provider: set EMAIL_PROVIDER "
+                    + "to a real provider, with everything it needs (see the README's Email section)");
+        }
     }
 
     static EmailSender choose(String provider, String fromAddress, String fromName, String apiKey, String apiSecret,

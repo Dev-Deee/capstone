@@ -267,7 +267,9 @@ provider name, never credentials, and never reach the user. Only the `log` provi
 to the logs — real emails contain sign-in and reset links.
 
 A provider selected without what it needs **falls back to `log` with a loud startup WARN** ("NO EMAIL
-WILL BE SENT") rather than dropping mail silently.
+WILL BE SENT") rather than dropping mail silently. **In the `prod` profile the `log` provider, chosen or
+fallen back to, fails startup**: production never writes mail to the log instead of sending it. Other
+log lines never carry email addresses: they give the provider and subject only.
 
 ### Environment variables
 
@@ -372,6 +374,7 @@ Sharing an invite code by text is refused with a clear message while texts can't
 | `PHONE_VERIFICATION_ENABLED` | `false` | Turns on "verify your phone number". In the `prod` profile, `true` with `SMS_PROVIDER=log` fails startup. |
 | `PHONE_VERIFICATION_DAILY_CAP_PER_NUMBER` | `5` | Codes per number per 24 hours |
 | `PHONE_VERIFICATION_DAILY_CAP_PER_IP` | `20` | Codes per client IP per 24 hours |
+| `PII_HASH_SECRET` | none | Server secret for the keyed hashes (HMAC-SHA256) of phone numbers and client IPs stored with codes. **Secret.** Required in the `prod` profile (at least 32 characters); elsewhere a development key is used with a warning. Changing it restarts the daily limits. |
 
 Codes are 6 digits from `SecureRandom`, stored hashed and tied to the number they were sent to. Each
 expires after 10 minutes, is cancelled after 5 wrong guesses, can't be re-sent within 60 seconds, and

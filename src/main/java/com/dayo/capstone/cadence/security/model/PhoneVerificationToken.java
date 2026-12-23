@@ -38,12 +38,12 @@ public class PhoneVerificationToken extends BaseEntity {
     @Column(name = "attempts", nullable = false)
     private int attempts = 0;
 
-    // SHA-256 of the number the code was sent to (no plain number stored here):
+    // HMAC-SHA256 (PersonalDataHasher) of the number the code was sent to (no plain number stored here):
     // a code only verifies that number, and daily caps count per number.
     @Column(name = "phone_hash")
     private String phoneHash;
 
-    // SHA-256 of the requesting IP address, for the per-IP daily cap.
+    // HMAC-SHA256 (PersonalDataHasher) of the requesting IP address, for the per-IP daily cap.
     @Column(name = "ip_hash")
     private String ipHash;
 
