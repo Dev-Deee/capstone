@@ -29,5 +29,9 @@ public enum NotificationType {
     STUDENT_ADDED_TO_ANOTHER_COHORT,
     // Reviewers: a facilitator's manual-override rate is above the review level
     // (PRD Section 6.6). Never sent to the facilitator concerned.
-    OVERRIDE_REVIEW_FLAGGED
+    OVERRIDE_REVIEW_FLAGGED,
+    // Facilitators and reviewers: the nightly job found new attendance
+    // patterns worth a look (PRD 12, "Attendance flagged"). One per recipient
+    // per night; counts only, never student names.
+    AT_RISK_FLAG_RAISED
 }

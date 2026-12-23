@@ -17,15 +17,26 @@ import java.util.UUID;
  */
 public abstract class DomainEvent {
 
-    private final UUID eventId = UUID.randomUUID();
+    private final UUID eventId;
     private final LocalDateTime occurredAt = LocalDateTime.now();
     private final Long institutionId;
     private final Long actorId;
 
     protected DomainEvent(Long institutionId, Long actorId) {
+        this(institutionId, actorId, UUID.randomUUID());
+    }
+
+    /**
+     * For an event that must reach each recipient at most once per period (for
+     * example once per night): a fixed eventId makes the notification dedupe key
+     * (eventId + recipient) turn away a repeat.
+     */
+    protected DomainEvent(Long institutionId, Long actorId, UUID eventId) {
         if (institutionId == null) throw new IllegalArgumentException("A domain event belongs to an institution");
+        if (eventId == null) throw new IllegalArgumentException("A domain event needs an id");
         this.institutionId = institutionId;
         this.actorId = actorId;
+        this.eventId = eventId;
     }
 
     /** Unique per event; listeners use it to stay idempotent if an event is delivered twice. */

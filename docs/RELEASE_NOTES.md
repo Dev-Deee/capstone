@@ -13,7 +13,7 @@ safe to run twice. Several of them rebuild the same constraint (`notification_ty
 the last one to run wins, so the order matters: it is filename order, which
 `MigrationConstraintsTest` checks.
 
-Main (`daa62cb`) is missing these six files. Steps 1 and 2 came before this release cycle, and
+Main (`daa62cb`) is missing these seven files. Steps 1 and 2 came before this release cycle, and
 there's no migration-tracking table to show whether production already ran them. Steps 3 to 6 are
 safe to run twice. **Steps 1 and 2 are not, once later notification types exist.** Both only rebuild
 `notification_type_check`, and step 1's list predates the messaging types. On a database that
@@ -47,6 +47,10 @@ psql ... < docker/migrations/2026-12-24_override-monitoring.sql
 # 6. consent: withdrawal and GPS consent columns; audit action CONSENT_REVOKED renamed CONSENT_WITHDRAWN (#30)
 #    Rebuilds audit_log_action_check, so it must be the last file to rebuild it.
 psql ... < docker/migrations/2026-12-25_consent.sql
+# 7. at-risk attendance flags: new permission VIEW_AT_RISK_FLAGS and notification type
+#    AT_RISK_FLAG_RAISED (B1). Rebuilds both constraints again, so it must come after step 5.
+#    No rows change; the attendance_flag table is created by the backend on start.
+psql ... < docker/migrations/2026-12-26_at-risk-flags.sql
 ```
 
 Before step 1, back up the database. After step 5, record the two numbers it prints. Rows it

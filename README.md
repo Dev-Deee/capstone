@@ -118,13 +118,36 @@ service ── DomainEvents.publish(event) ──► (after commit, async) Notif
 | Extension approved / denied | the student | later stage |
 | Extension requested | the facilitator | later stage |
 | Check-in awaiting biometric (still pending after N min) | the student | later stage |
-| Attendance pattern flag raised | facilitator / admins with the permission | later stage (needs flags) |
+| `AttendanceFlaggedEvent` | subject flags: the subject's facilitators in that cohort and `VIEW_AT_RISK_FLAGS` holders covering it; cohort-wide flags: those holders and the `SUPER_ADMIN`s only; never the student | **wired** (`AT_RISK_FLAG_RAISED`, in-app only; the nightly at-risk job, one notification per recipient per night with counts and cohort names only, no student names; see "At-risk attendance flags") |
 | Feedback received | facilitator / admins with `VIEW_FEEDBACK` — **no actor** | later stage (needs feedback) |
 | Dispute opened / resolved | the parties | later stage (needs disputes) |
 | Institution-wide broadcast | every active member | later stage (uses the batch fan-out) |
 
 Adding one: create the event in `common.event`, publish it from the service after the change, add a
 `NotificationType` and a handler in `NotificationListener`.
+
+### At-risk attendance flags
+
+`AtRiskFlagJob` runs nightly (`app.at-risk.cron`, default 02:30) and applies fixed rules (PRD 13.3, 14) to
+every active enrolment of a student who hasn't withdrawn consent. Window: the last `app.at-risk.window-days`
+(28). Only class sessions that have ended (closed, or past their expiry) and started after the student
+enrolled count. Pending fingerprint check-ins count neither way; no record or `ABSENT` is a miss.
+
+| Flag | Scope | Raised when (defaults) | Not evaluated when |
+|---|---|---|---|
+| `LOW_ATTENDANCE` | one subject | attended under 75% (`min-rate`) | fewer than 4 sessions (`min-sessions`) |
+| `CONSECUTIVE_ABSENCES` | one subject | the last 3 sessions missed (`streak`) | fewer than 3 sessions |
+| `SEVERAL_SUBJECTS` | cohort-wide | subject flags (pattern present) in 2 or more subjects and at least half of the student's subjects | sessions in fewer than 2 subjects |
+| `LOW_DAILY_CHECK_IN` | cohort-wide | daily check-ins under 75% | fewer than 5 days (`min-daily-days`) |
+
+A flag stays open until a person resolves it. Each run records whether its pattern is still there
+(`stillPresent`, `lastCheckedAt`) and refreshes its figures. There's never a second open flag for the same
+student, cohort, subject and type; a new one can follow only a resolved one. Seen and handled at
+`/api/attendance/at-risk-flags` (list with `cohortPublicId`, `subjectPublicId`, `status` filters; get;
+`/acknowledge`; `/resolve` with an optional note of up to 1,000 characters) by the `SUPER_ADMIN`, admins
+holding `VIEW_AT_RISK_FLAGS` (institution-wide or for their cohorts), and facilitators for the subjects
+they teach in that cohort (never cohort-wide flags). Students don't see flags. Status changes are audited
+with the statuses only, never the note. Existing databases need `docker/migrations/2026-12-26_at-risk-flags.sql`.
 
 ### Automatic nudges
 

@@ -5,6 +5,8 @@ import com.dayo.capstone.cadence.attendance.model.Session;
 import com.dayo.capstone.cadence.cohort.model.Cohort;
 import com.dayo.capstone.cadence.user.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +30,7 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
             @org.springframework.data.repository.query.Param("facilitatorId") Long facilitatorId,
             @org.springframework.data.repository.query.Param("institutionId") Long institutionId,
             @org.springframework.data.repository.query.Param("since") java.time.LocalDateTime since);
+
+    @Query("SELECT r FROM AttendanceRecord r WHERE r.session IN :sessions")
+    List<AttendanceRecord> findBySessions(@Param("sessions") java.util.Collection<Session> sessions);
 }
