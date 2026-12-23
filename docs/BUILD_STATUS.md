@@ -1,12 +1,22 @@
 # Cadence build status
 
-First audited 22 Dec 2026; updated 23 Dec 2026 to match develop. Evidence is code and tests only. Docs, the README and memory are not used as evidence.
+First audited 22 Dec 2026; last updated 23 Dec 2026, at the end of B1, A3 and A6, to match develop. Evidence is code and tests only. Docs, the README and memory are not used as evidence.
 
-- **Backend:** `capstone` develop at `91093d7`.
-- **Frontend:** `capstone_frontend` develop at `1635cd5`.
-- **End-to-end tests:** branch `feature/e2e-playwright` (PR #20, still open, **not on develop**).
+- **Backend:** `capstone` develop at `379aa35`.
+- **Frontend:** `capstone_frontend` develop at `2e07b58`.
+- **End-to-end tests:** on frontend develop since #20 (`e2e/`).
 
-**What changed since 22 Dec**, all merged into develop:
+**What changed in B1, A3 and A6**, all merged into develop:
+- **Backend:**
+  - #30 (with frontend #26): consent on every path, withdrawal, GPS consent, audited.
+  - #43: B1 at-risk attendance flags (API and nightly job). The job is to ship off until the screens exist (#46, open).
+  - #44: A3, nothing is sent to people who withdrew consent.
+  - #45 (with frontend #27): A6, self-deletion with the password, every session ended, devices and biometrics removed.
+  - #38, #39, #40, #41: audit actions, small fixes, personal data out of logs, HMAC hashes.
+- **Frontend:** #20 (E2E suite), #21 (Phone tab), #24 and #25 (design audit and direction), #26, #27.
+- Last full backend run: develop plus #46, 306 of 306.
+
+**Earlier, since 22 Dec:**
 - **Backend:**
   - #28: phone verification with an SMS sender and an off switch.
   - #31, then #33: several cohorts per institution, with an admin alert.
@@ -26,14 +36,14 @@ First audited 22 Dec 2026; updated 23 Dec 2026 to match develop. Evidence is cod
 
 | Feature | PRD | Backend | Frontend | Tests | Evidence |
 |---|---|---|---|---|---|
-| Accounts: register (with consent), email verify, reset password, lockout, sign out, devices | 9, 18.1 | Done | Done | Integration: LoginLockoutTest, LogoutTest, InputValidationTest, ClientErrorStatusTest. Unit: EmailServiceTest, EmailTransportTest, EmailSenderConfigTest, ValidationPatternsTest. E2E: auth (12) | `security/controller/AuthController` (18 endpoints) |
+| Accounts: register (with consent), email verify, reset password, lockout, sign out, devices | 9, 18.1 | Done | Done | Integration: LoginLockoutTest, LogoutTest, InputValidationTest, ClientErrorStatusTest, ConsentTest (9). Unit: EmailServiceTest, EmailTransportTest, EmailSenderConfigTest, ValidationPatternsTest. E2E: auth (12) | `security/controller/AuthController` (18 endpoints) |
 | Phone number verification (OTP) | 18.1 | Partial: off by default (`PHONE_VERIFICATION_ENABLED`); with it on, limits per number and per IP apply, and `SMS_PROVIDER` has only `log`, so codes are written to the log, not sent | Done: `AccountSettings` | Integration: PhoneVerificationTest, PhoneVerificationDisabledTest, PhoneVerificationIpCapTest, SmsSendingTest | `security/service/DefaultSmsService`, `common/sms/LogSmsSender` |
 | Institutions and multi-tenancy: sign-up, switch, leave, isolation, status | 5 (decisions file) | Done | Done | Integration: InstitutionSignupTest, TenantIsolationTest, LeaveInstitutionTest, InstitutionStatusTest. E2E: tenancy (7) | `institution/service/InstitutionOnboardingService`, `security/JwtAuthFilter` |
 | Roles and admin permissions, including cohort-scoped admins | 3, 18.1 (decisions file: ADMIN + permissions) | Done | Done | Integration: LastSuperAdminTest, AnalyticsPermissionTest. E2E: people (13) | `admin/service/AdminPermissionService` |
-| Invites: staff invite links, cohort invite codes | 18.1 | Done; staff accepting as a **new account give no consent** (see Q4) | Done | Integration: InviteFlowTest. E2E: people, journey | `security/service/InviteService.acceptAsNewAccount` |
+| Invites: staff invite links, cohort invite codes | 18.1 | Done; accepting as a new account needs consent (#30); invites to someone who withdrew consent are refused, and invite-code sends skip them (`skipped`) | Done; the invite-code screen doesn't show `skipped` yet (A9) | Integration: InviteFlowTest, WithdrawnConsentMessagesTest. E2E: people, journey, consent | `security/service/InviteService.acceptAsNewAccount` |
 | Cohorts, subjects, facilitator-to-subject assignment | 4.4 | Done, including several cohorts per institution with an admin alert (`STUDENT_ADDED_TO_ANOTHER_COHORT`), and a move endpoint (`POST /api/cohorts/{from}/enrollments/{student}/move`) | Partial: assignments are listed and removable, and "Move" asks which cohort to move from. There is no screen to add a second cohort, and the profile shows only the first | Integration: FacilitatorAssignmentsTest, SeveralCohortsPerInstitutionTest (13), SeveralCohortsAlertTest (6). E2E: people | `cohort/controller/FacilitatorCohortController` (POST, GET, DELETE, `/me`), `cohort/service/CohortEnrollmentService` |
 | Class attendance: rotating code, QR link, check-in, closing | 6.1 | Partial: only `SessionCodeStrategy`; the QR link routes the student but a code is still required, and there is no QR or COMBINED verification | Done | Integration: BiometricCheckInTest. E2E: attendance (8) | `attendance/strategy/AttendanceVerificationStrategy` ("QR and COMBINED … later") |
-| Manual attendance override, with a reason | 6.6 | Done, with rate monitoring: per facilitator per institution, own overrides on own class sessions over 30 days, a flag when above 15% with at least 20 records, routed to `REVIEW_ATTENDANCE_OVERRIDES` holders, then owners, then platform admins, never the facilitator. `overridden_by` is recorded | Partial: overriding works (`OverrideAttendance`). There is no flag review screen and no label for the new permission | Integration: OverrideMonitoringTest (8). E2E: attendance, "corrects a record, with a reason" | `attendance/service/OverrideMonitoringService`, `attendance/controller/OverrideReviewFlagController`, `PlatformOverrideFlagController` |
+| Manual attendance override, with a reason | 6.6 | Done, with rate monitoring: per facilitator per institution, own overrides on own class sessions over 30 days, a flag when above 15% with at least 20 records, routed to `REVIEW_ATTENDANCE_OVERRIDES` holders, then owners, then platform admins, never the facilitator. `overridden_by` is recorded | Partial: overriding works (`OverrideAttendance`). There is no flag review screen, so the `OVERRIDE_REVIEW_FLAGGED` notification links to a page that doesn't exist (A9; noted in the release notes), and no label for the new permission | Integration: OverrideMonitoringTest (8). E2E: attendance, "corrects a record, with a reason" | `attendance/service/OverrideMonitoringService`, `attendance/controller/OverrideReviewFlagController`, `PlatformOverrideFlagController` |
 | Daily campus resumption | 6.1, 6.8 | Done | Done | Integration: ResumptionCloseTest. E2E: attendance | `attendance/controller/ResumptionSessionController` (11 endpoints) |
 | Biometric check-in (WebAuthn) | 6.12 (decisions file: never mandatory) | Done | Done: `BiometricCheckIn`, `lib/webauthn.ts` | Integration: BiometricCheckInTest (11, with SoftwareAuthenticator). No E2E | `attendance/service/CheckInBiometricService` |
 | Assignments: create, schedule, attachments, submit, extensions | 7 | Done | Done | Integration: AssignmentAttachmentAndScheduleTest, StudentAssignmentVisibilityTest. E2E: assignments (12) | `assignment/controller/AssignmentController`, `ExtensionRequestController` |
@@ -46,9 +56,11 @@ First audited 22 Dec 2026; updated 23 Dec 2026 to match develop. Evidence is cod
 | **Extra:** web push and installable app | none | Done | Done: `public/sw.js`, `lib/pwa.ts` | Integration: PushNotificationTest, PushDisabledTest. Unit: WebPushCryptoTest. E2E: app-and-analytics (delivery itself skipped) | `notification/controller/PushController` |
 | **Extra:** super-admin assignment review overview | none | Done | Done: `/dashboard/super-admin/assignments` | Integration: SuperAdminReviewOverviewTest. E2E: assignments, "institution-wide review list" | `repository/SubmissionRepository.countByAssignmentInInstitution` |
 | **Extra:** platform-admin console and password | decisions file (PLATFORM_ADMIN) | Done: overview, institutions list, status change | Done: `/dashboard/platform`, `/platform/account` | Integration: PlatformConsoleTest, PlatformAdminTest, PlatformAdminPasswordTest, SeederTest. E2E: tenancy | `institution/controller/PlatformController` |
-| Delete my own account (anonymise) | 9 | Done: `DELETE /api/users/me` | Not started: no screen calls it | Integration: LastSuperAdminTest checks only that the last super admin is refused | `user/controller/UserController:142` |
+| Delete my own account (anonymise) | 9 | Done (#45): needs the password; refused for a sole super admin; every session ended; name, email, phone, student ID, photo, password, push, devices, biometrics, pending codes and own notifications removed; records kept; audited | Done for students and facilitators (Settings, Privacy tab) and on the consent screen (#27). Admins and super admins have no Account Settings page (A9) | Integration: AccountDeletionTest (3), LastSuperAdminTest. E2E: account-deletion (2) | `user/service/AccountDeletionService` |
+| Consent: give, withdraw, GPS consent; withdrawn people get nothing | 9, 18.1 | Done (#30, #44): `CONSENT_REQUIRED` gate, withdrawal signs out everywhere; while withdrawn, no notifications, push, notification email or invitations; essential email still sent | Done (#26): consent box, `/consent`, Privacy tab | Integration: ConsentTest (9), WithdrawnConsentMessagesTest (5). E2E: consent (2) | `consent/ConsentPolicy`, `notification/service/NotificationService.deliver` |
+| At-risk attendance flags | 4.1, 13.3, 14 | Done (#43): nightly rules (low attendance, consecutive absences, several subjects, low daily check-in), open until resolved, `stillPresent`, scoped API, notifications. The job is off by default once #46 merges (`AT_RISK_ENABLED`) | Not started: no `/dashboard/*/at-risk` pages (A9), so the notification links go nowhere | Integration: AtRiskFlagsTest (13), AtRiskJobSwitchTest (on #46) | `attendance/service/AtRiskDetectionService`, `AtRiskFlagService`, `config/AtRiskFlagJob` |
 | Profile image | none | Done | Done | None found | `UserController` (validation "kept minimal for now") |
-| Not started (only named in comments, enums or unused fields) | 6.2–6.5, 6.9–6.11, 8, 10, 13.1 | Hall/GPS check-in (`ResumptionAttendanceRecord.latitude` is never set), heartbeat, device fingerprinting, guardian access (`Institution.guardianLinkageMode` and `guardianNotificationDefault` exist with no flow), attendance pattern flags, feedback to admins, export, disputes, real SMS provider (only `log` exists) | | | `attendance/model/Session` header comment; `GuardianLinkageMode` |
+| Not started (only named in comments, enums or unused fields) | 6.2–6.5, 6.9–6.11, 8, 10, 13.1 | Hall/GPS check-in (`ResumptionAttendanceRecord.latitude` is never set), heartbeat, device fingerprinting, guardian access (`Institution.guardianLinkageMode` and `guardianNotificationDefault` exist with no flow), feedback to admins, export, disputes, real SMS provider (only `log` exists) | | | `attendance/model/Session` header comment; `GuardianLinkageMode` |
 
 ## Scheduled jobs (`@EnableScheduling` in `CadenceApplication`)
 
@@ -61,13 +73,14 @@ First audited 22 Dec 2026; updated 23 Dec 2026 to match develop. Evidence is cod
 | `config/AssignmentNudgeJob.sendReviewDigest` | `app.nudges.digest-cron`, default 08:00 daily | facilitator digest of work waiting for review |
 | `security/config/TokenCleanupJob.purgeExpiredTokens` | 03:00 daily | deletes expired tokens |
 | `notification/config/NotificationCleanupJob.purgeReadNotifications` | 03:30 daily | deletes old read notifications |
+| `config/AtRiskFlagJob.run` | `app.at-risk.cron`, default 02:30 daily; only when `AT_RISK_ENABLED=true` (from #46; on develop it still runs) | raises and re-checks at-risk attendance flags |
 
-The test properties turn both nudge schedules off (`-`).
+The test properties turn both nudge schedules and the at-risk schedule off (`-`).
 
 ## Skipped tests
 
-- **Backend: none.** There is no `@Disabled`, `assume*` or `@Ignore`. The last full run of develop's code (#36 rebased on develop) passed 257 of 257. `MigrationConstraintsTest` checks that the last migration to rebuild each enum CHECK constraint, in filename order, lists every value.
-- **E2E (PR #20):** these skip only when a condition holds. In the 1 Dec run, 6 skipped and 112 passed.
+- **Backend: none.** There is no `@Disabled`, `assume*` or `@Ignore`. The last full run (develop `379aa35` plus #46) passed 306 of 306. `MigrationConstraintsTest` checks that the last migration to rebuild each enum CHECK constraint, in filename order, lists every value.
+- **E2E (on develop since #20):** these skip only when a condition holds. In the last full run (#26 with #30, 23 Dec), 126 passed, 0 failed and 6 skipped. Runs are chunked: one spec at a time, one worker, backend at `-Xmx512m`, each chunk waiting for 3.5 GB free.
 
 | Spec : line | Skips when | Skipped in last run? |
 |---|---|---|
@@ -87,7 +100,7 @@ The code has no literal `TODO` or `FIXME` in either repo. The deferred work:
 - `notification/model/NotificationChannel`: "SMS is a stub for later."
 - `attendance/strategy/AttendanceVerificationStrategy`: QR and COMBINED verification modes are not built.
 - `user/controller/UserController:154`: profile image type and size checks "kept minimal for now".
-- `audit/enums/AuditAction`: `CONSENT_GIVEN`, `CONSENT_REVOKED`, `LOGOUT`, `APPROVE`, `DENY`, `EXPORT` and `PLATFORM_ACCESS` are never recorded.
+- `audit/enums/AuditAction`: `APPROVE`, `DENY` and `EXPORT` are never recorded. `CONSENT_GIVEN`, `CONSENT_WITHDRAWN` (#30), `LOGOUT` and `PLATFORM_ACCESS` (#38) now are.
 - `ResumptionAttendanceRecord.latitude` and the guardian fields on `Institution`: no code reads or writes them.
 
 ## Code comments found false
@@ -95,8 +108,8 @@ The code has no literal `TODO` or `FIXME` in either repo. The deferred work:
 These are claims in code comments that the code contradicts. The PRD-versus-code checks are in the next section.
 
 1. **`attendance/model/Session` header:** says QR mode is "not fields on this entity yet". `Session.qrToken` exists (non-null, unique) and is used by `SessionService` and `GET /api/sessions/qr/{qrToken}`.
-2. **`audit/service/AuditLogService` header:** lists "consent changes" as logged. Nothing records `CONSENT_GIVEN` or `CONSENT_REVOKED`, and there is no way to revoke consent.
-3. **`user/model/User` / `UserController` tag ("Section 9 — consent"):** suggests every user gives consent. Staff who accept an invite as a new account never do (Q4).
+2. ~~`audit/service/AuditLogService` header, "consent changes"~~: true since #30.
+3. ~~`User` / `UserController` "Section 9 — consent"~~: true since #30; every path asks.
 4. ~~`ConsoleSmsService` "local-only"~~: fixed in #28. It was replaced by `DefaultSmsService` with a configurable sender.
 
 ## Specific questions
@@ -104,10 +117,7 @@ These are claims in code comments that the code contradicts. The PRD-versus-code
 1. **Does `Session.qrToken` exist?** **Yes.** `attendance/model/Session.java:61-62`, `@Column(name = "qr_token", nullable = false, unique = true)`. It is set when a session opens, returned in `SessionResponse`, and resolved publicly by `SessionController:124`. It only routes the student to the right page; the code is still the credential, because `VerificationMethod` is only `CODE` or `MANUAL_OVERRIDE`. `ResumptionSession` has the same field.
 2. **Is the one-active-cohort limit per institution?** **There is no limit now.** #31 made it per institution, and #33 (decided 23 Dec 2026, in the decisions file) allows several active cohorts per institution, alerting the institution's owners and the cohorts' `MANAGE_COHORTS` holders. The only rule left is the database's unique (`student_id`, `cohort_id`). `CohortEnrollmentRepository.findActiveInInstitution` returns a list.
 3. **Does override-rate monitoring exist?** **Yes, since #36 (backend only).** See the override row above. Release note: `2026-12-24_override-monitoring.sql` must run after `2026-12-23_several-cohorts-alert.sql`.
-4. **Is consent captured?** **Partly.**
-   - **Captured:** student registration (`AuthService:77-93`) and institution sign-up (`InstitutionOnboardingService:55-76`). Both refuse to proceed without `consentGiven: true` and store the timestamp and version `v1`. Both sign-up screens ask for it.
-   - **Not captured:** staff accepting an invite as a new account (`InviteService.acceptAsNewAccount`; `AcceptStaffInviteRequest` holds only token and password). The seeders set consent themselves.
-   - **Missing entirely:** consent is never audited and can't be revoked.
+4. **Is consent captured?** **Yes, since #30.** Student registration, institution sign-up and accepting a staff invite as a new account all require it. Accounts created before #30 without it are asked at their next sign-in (`CONSENT_REQUIRED`). It's audited, can be withdrawn, and while it's withdrawn nothing is sent (#44).
 5. **Is the PENDING correction applied?** **Yes, in the backend.** `Institution.isUsable()` returns `status != SUSPENDED`, so PENDING institutions stay fully open. Sign-in, the auth filter, joining by code and the nudge queries all check that, or check `SUSPENDED` directly. `InstitutionStatusTest` covers it: `activeAndPendingInstitutionsStayOpenToTheirMembers` (run for both ACTIVE and PENDING) and `markingAnInstitutionPendingDoesNotInterruptOpenSessions`. New sign-ups start ACTIVE. I did not check the frontend platform-console wording.
 
 ## PRD and decisions file
