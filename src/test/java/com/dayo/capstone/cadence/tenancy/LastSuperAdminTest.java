@@ -26,7 +26,9 @@ class LastSuperAdminTest extends IntegrationTestBase {
         assertThat(demote.message()).contains("only super admin");
 
         assertThat(call("POST", "/api/users/me/leave-institution", null, token).status()).isEqualTo(400);
-        assertThat(call("DELETE", "/api/users/me", null, token).status()).isEqualTo(400);
+        Resp delete = call("DELETE", "/api/users/me", Map.of("password", PASSWORD), token);
+        assertThat(delete.status()).isEqualTo(400);
+        assertThat(delete.message()).contains("only super admin");
         assertThat(membershipRepository.findByUserAndInstitution(owner, inst).orElseThrow().getRoles()).contains(Role.SUPER_ADMIN);
     }
 

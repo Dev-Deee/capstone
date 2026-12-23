@@ -30,6 +30,7 @@ import java.util.UUID;
 public class UserController {
 
     private final UserService userService;
+    private final com.dayo.capstone.cadence.user.service.AccountDeletionService accountDeletionService;
     private final AdminPermissionService adminPermissionService;
     private final InstitutionService institutionService;
 
@@ -139,9 +140,14 @@ public class UserController {
 
     // A user may delete (soft-delete/anonymize) their own account everywhere —
     // refused while they are the only SUPER_ADMIN of any institution.
+    // Needs the password again. Signs out every device; the client should drop
+    // its tokens and show the signed-out screen.
     @DeleteMapping("/me")
-    public ResponseEntity<Void> deleteSelf(@AuthenticationPrincipal CadencePrincipal principal) {
-        userService.softDeleteAndAnonymize(principal.userPublicId());
+    public ResponseEntity<Void> deleteSelf(@AuthenticationPrincipal CadencePrincipal principal,
+                                           @RequestHeader(value = org.springframework.http.HttpHeaders.AUTHORIZATION, required = false) String authorization,
+                                           @jakarta.validation.Valid @RequestBody com.dayo.capstone.cadence.user.dto.request.DeleteAccountRequest request) {
+        String raw = authorization != null && authorization.startsWith("Bearer ") ? authorization.substring(7) : null;
+        accountDeletionService.deleteOwnAccount(principal.userPublicId(), request.password(), raw);
         return ResponseEntity.noContent().build();
     }
 

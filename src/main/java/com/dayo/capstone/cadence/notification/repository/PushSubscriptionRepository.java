@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.notification.repository;
 
+import com.dayo.capstone.cadence.user.model.User;
 import com.dayo.capstone.cadence.notification.model.PushSubscription;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -32,4 +33,7 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
     @Modifying
     @Query("UPDATE PushSubscription s SET s.lastSuccessAt = :now WHERE s.id = :id")
     int markSuccess(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByUser(User user);
 }

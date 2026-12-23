@@ -11,4 +11,7 @@ public interface WebAuthnCredentialRepository extends JpaRepository<WebAuthnCred
     List<WebAuthnCredential> findByUser(User user);
     Optional<WebAuthnCredential> findByCredentialId(String credentialId);
     boolean existsByUser(User user);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByUser(User user);
 }

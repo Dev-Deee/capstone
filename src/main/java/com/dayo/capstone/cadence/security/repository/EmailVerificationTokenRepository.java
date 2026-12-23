@@ -10,4 +10,7 @@ import java.util.Optional;
 public interface EmailVerificationTokenRepository extends JpaRepository<EmailVerificationToken, Long> {
     Optional<EmailVerificationToken> findByTokenHash(String tokenHash);
     List<EmailVerificationToken> findByUser(User user);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByUser(User user);
 }

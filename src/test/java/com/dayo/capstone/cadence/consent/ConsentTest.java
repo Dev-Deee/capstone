@@ -140,7 +140,7 @@ class ConsentTest extends ConsentTestSupport {
         User u = user("deleter");
         member(u, inst, Role.STUDENT);
         call("POST", "/api/consent/withdraw", GENERAL, login(u));
-        assertThat(call("DELETE", "/api/users/me", null, login(u)).status()).isBetween(200, 204);
+        assertThat(call("DELETE", "/api/users/me", java.util.Map.of("password", PASSWORD), login(u)).status()).isBetween(200, 204);
         assertThat(reload(u).isDeleted()).isTrue();
     }
 
