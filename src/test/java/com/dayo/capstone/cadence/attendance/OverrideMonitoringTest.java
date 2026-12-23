@@ -294,7 +294,9 @@ class OverrideMonitoringTest extends IntegrationTestBase {
         fm.setRoles(new java.util.HashSet<>(Set.of(Role.FACILITATOR, Role.ADMIN)));
         membershipRepository.save(fm);
         grant(facilitator, inst, Permission.REVIEW_ATTENDANCE_OVERRIDES);
-        assertThat(get(path, tokenIn(facilitator, inst)).status()).isIn(403, 404);
+        // Signed in as ADMIN holding the permission: the controller lets them in, the
+        // service hides their own flag, as if it didn't exist.
+        assertThat(get(path, tokenIn(facilitator, inst)).status()).isEqualTo(404);
         User otherOwner = user("otherOwner");
         member(otherOwner, other, Role.SUPER_ADMIN);
         assertThat(get(path, tokenIn(otherOwner, other)).status()).isEqualTo(404);

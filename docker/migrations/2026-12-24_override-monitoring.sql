@@ -12,10 +12,12 @@
 --    @Enumerated(STRING) columns, so the new permission and notification type
 --    need the two constraints rebuilt, each listing every value.
 --
---   docker exec -i cadence_db psql -U postgres -d cadence_db < docker/migrations/2026-12-23_override-monitoring.sql
+--   docker exec -i cadence_db psql -U postgres -d cadence_db < docker/migrations/2026-12-24_override-monitoring.sql
 --
--- The notification list includes STUDENT_ADDED_TO_ANOTHER_COHORT (2026-12-23_several-cohorts-alert.sql),
--- so the two can run in either order. Safe to run twice.
+-- Run AFTER 2026-12-23_several-cohorts-alert.sql: both rebuild notification_type_check,
+-- and the later rebuild wins, so this one (listing every value, including
+-- STUDENT_ADDED_TO_ANOTHER_COHORT) must be last. MigrationConstraintsTest checks
+-- that the last rebuild in filename order lists every enum value. Safe to run twice.
 
 BEGIN;
 
