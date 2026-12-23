@@ -1,6 +1,7 @@
 -- Consent: withdrawal, GPS (purpose-specific) consent state, and the
 -- CONSENT_WITHDRAWN audit action (renamed from CONSENT_REVOKED, never written).
---   docker exec -i cadence_db psql -U postgres -d cadence_db < docker/migrations/2026-12-23_consent.sql
+--   docker exec -i cadence_db psql -U postgres -d cadence_db < docker/migrations/2026-12-25_consent.sql
+-- Run after 2026-12-24_override-monitoring.sql (release order: docs/RELEASE_NOTES.md).
 -- Safe to re-run. Run before deploying: Hibernate's ddl-auto=update neither
 -- widens an existing CHECK constraint nor adds a NOT NULL column to a table with rows.
 --
