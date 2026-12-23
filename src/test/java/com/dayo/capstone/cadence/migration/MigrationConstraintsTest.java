@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.migration;
 
+import com.dayo.capstone.cadence.audit.enums.AuditAction;
 import com.dayo.capstone.cadence.common.enums.Permission;
 import com.dayo.capstone.cadence.notification.model.NotificationType;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,12 @@ class MigrationConstraintsTest {
     void theLastNotificationTypeRebuildAcceptsEveryNotificationType() throws IOException {
         assertThat(lastRebuild("notification_type_check"))
                 .isEqualTo(names(NotificationType.values()));
+    }
+
+    @Test
+    void theLastAuditActionRebuildAcceptsEveryAuditAction() throws IOException {
+        assertThat(lastRebuild("audit_log_action_check"))
+                .isEqualTo(names(AuditAction.values()));
     }
 
     @Test

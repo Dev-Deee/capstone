@@ -40,7 +40,9 @@ class PlatformAdminTest extends IntegrationTestBase {
         assertThat(switchTo(token, other).status()).isEqualTo(404);
         assertThat(get("/api/cohorts/" + otherCohort.getPublicId(), token).status()).isIn(401, 403, 404);
         assertThat(get("/api/cohorts", token).status()).isIn(401, 403);
-        assertThat(auditLogRepository.findAll()).noneMatch(l -> l.getAction() == AuditAction.PLATFORM_ACCESS);
+        // Refused attempts to enter leave no access record for this admin.
+        assertThat(auditLogRepository.findAll()).noneMatch(l -> l.getAction() == AuditAction.PLATFORM_ACCESS
+                && platform.getPublicId().toString().equals(l.getActorPublicId()));
     }
 
     @Test

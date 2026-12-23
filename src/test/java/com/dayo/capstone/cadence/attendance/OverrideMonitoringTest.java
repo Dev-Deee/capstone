@@ -236,6 +236,13 @@ class OverrideMonitoringTest extends IntegrationTestBase {
 
         String pt = login(platform);
         assertThat(get("/api/platform/override-flags", pt).body().findValuesAsText("publicId")).contains(flag.getPublicId().toString());
+        // Reading it is recorded as PLATFORM_ACCESS on that institution, and no other.
+        assertThat(auditLogRepository.findAll()).filteredOn(a -> a.getAction() == com.dayo.capstone.cadence.audit.enums.AuditAction.PLATFORM_ACCESS
+                        && platform.getPublicId().toString().equals(a.getActorPublicId()))
+                .singleElement().satisfies(a -> {
+                    assertThat(a.getEntityPublicId()).isEqualTo(solo.getPublicId().toString());
+                    assertThat(a.getAfterState()).isEqualTo("{\"view\":\"override-flags\"}");
+                });
         assertThat(call("POST", "/api/platform/override-flags/" + flag.getPublicId() + "/resolve",
                 Map.of("note", "Talked it through"), pt).text("status")).isEqualTo("RESOLVED");
         // A flag routed to reviewers isn't the platform's to act on.
