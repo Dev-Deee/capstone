@@ -26,5 +26,8 @@ public enum NotificationType {
     ANNOUNCEMENT_POSTED,
     // Admins: a student now holds another active cohort alongside one in this
     // institution. Informational; the student never gets it.
-    STUDENT_ADDED_TO_ANOTHER_COHORT
+    STUDENT_ADDED_TO_ANOTHER_COHORT,
+    // Reviewers: a facilitator's manual-override rate is above the review level
+    // (PRD Section 6.6). Never sent to the facilitator concerned.
+    OVERRIDE_REVIEW_FLAGGED
 }

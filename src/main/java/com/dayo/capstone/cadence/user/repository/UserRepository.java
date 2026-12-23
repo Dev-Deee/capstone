@@ -16,4 +16,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByPhoneNumber(String phoneNumber);
 
     long countByIsDeletedFalse();
+
+    // Platform admins (User.isPlatformAdmin), the last routing tier for review flags.
+    @org.springframework.data.jpa.repository.Query("SELECT u.id FROM User u WHERE u.isPlatformAdmin = true AND u.isDeleted = false ORDER BY u.id")
+    java.util.List<Long> findPlatformAdminIds();
 }

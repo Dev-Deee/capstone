@@ -15,4 +15,17 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     List<AttendanceRecord> findBySession(Session session);
     List<AttendanceRecord> findByStudentAndSession_Cohort(User student, Cohort cohort);
     Optional<AttendanceRecord> findByPublicIdAndStudent(UUID publicId, User student);
+
+    // PRD Section 6.6 override rate, per cohort: [cohortId, records, own overrides] for
+    // one facilitator's own class sessions at one institution since {@code since}.
+    // Only the facilitator's own overrides count; resumption records are a different table.
+    @org.springframework.data.jpa.repository.Query("SELECT s.cohort.id, COUNT(r), "
+            + "SUM(CASE WHEN r.verificationMethod = com.dayo.capstone.cadence.attendance.enums.VerificationMethod.MANUAL_OVERRIDE "
+            + "AND ob.id = :facilitatorId THEN 1 ELSE 0 END) "
+            + "FROM AttendanceRecord r JOIN r.session s LEFT JOIN r.overriddenBy ob WHERE s.facilitator.id = :facilitatorId "
+            + "AND s.cohort.institution.id = :institutionId AND r.submittedAt >= :since GROUP BY s.cohort.id")
+    java.util.List<Object[]> overrideFiguresByCohort(
+            @org.springframework.data.repository.query.Param("facilitatorId") Long facilitatorId,
+            @org.springframework.data.repository.query.Param("institutionId") Long institutionId,
+            @org.springframework.data.repository.query.Param("since") java.time.LocalDateTime since);
 }
