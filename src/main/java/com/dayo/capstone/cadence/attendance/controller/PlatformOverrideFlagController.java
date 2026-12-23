@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.controller;
 
+import com.dayo.capstone.cadence.audit.service.PlatformAccessAuditService;
 import com.dayo.capstone.cadence.attendance.dto.request.ResolveOverrideFlagRequest;
 import com.dayo.capstone.cadence.attendance.dto.response.OverrideReviewFlagResponse;
 import com.dayo.capstone.cadence.attendance.service.OverrideMonitoringService;
@@ -27,10 +28,16 @@ public class PlatformOverrideFlagController {
 
     private final OverrideMonitoringService monitoringService;
     private final UserService userService;
+    private final PlatformAccessAuditService platformAccessAudit;
 
+    // Facilitator names and cohort figures: recorded as PLATFORM_ACCESS on each
+    // institution with a flag in the list.
     @GetMapping
-    public ResponseEntity<List<OverrideReviewFlagResponse>> list() {
-        return ResponseEntity.ok(monitoringService.listForPlatform());
+    public ResponseEntity<List<OverrideReviewFlagResponse>> list(@AuthenticationPrincipal CadencePrincipal principal) {
+        List<OverrideReviewFlagResponse> flags = monitoringService.listForPlatform();
+        platformAccessAudit.record(userService.findEntityByPublicId(principal.userPublicId()),
+                flags.stream().map(OverrideReviewFlagResponse::institutionPublicId).distinct().toList(), "override-flags");
+        return ResponseEntity.ok(flags);
     }
 
     @PostMapping("/{publicId}/acknowledge")
