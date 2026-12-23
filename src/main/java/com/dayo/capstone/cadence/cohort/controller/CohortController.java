@@ -64,7 +64,8 @@ public class CohortController {
     }
 
     // Admin "add to cohort": the student keeps any other cohorts they're in (several
-    // are allowed). MANAGE_ENROLLMENTS for this cohort; audit lives in the service.
+    // are allowed). MANAGE_ENROLLMENTS for this cohort; audit and the admins'
+    // several-cohorts alert live in the service.
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     @PostMapping("/{cohortPublicId}/enrollments")
     public ResponseEntity<UserResponse> enrollStudent(
@@ -81,7 +82,7 @@ public class CohortController {
     }
 
     // Admin "move from this cohort to another": only the two named cohorts change.
-    // MANAGE_ENROLLMENTS for both.
+    // MANAGE_ENROLLMENTS for both. Never sends the several-cohorts alert.
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     @PostMapping("/{cohortPublicId}/enrollments/{studentPublicId}/move")
     public ResponseEntity<UserResponse> moveStudent(

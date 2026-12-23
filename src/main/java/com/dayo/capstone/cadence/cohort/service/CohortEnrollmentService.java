@@ -1,8 +1,10 @@
 package com.dayo.capstone.cadence.cohort.service;
 
+import com.dayo.capstone.cadence.notification.model.NotificationType;
 import java.util.UUID;
 import com.dayo.capstone.cadence.common.exception.ResourceNotFoundException;
 import com.dayo.capstone.cadence.common.tenant.TenantContext;
+import com.dayo.capstone.cadence.common.event.StudentAddedToAnotherCohortEvent;
 import com.dayo.capstone.cadence.institution.repository.MembershipRepository;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.assignment.enums.AssignmentStatus;
@@ -73,7 +75,8 @@ public class CohortEnrollmentService {
      * invites and an admin's "add to cohort". A student may hold several active
      * cohorts in one institution; (student, cohort) is unique, so the same
      * cohort twice is refused and an old, ended enrollment is reactivated (it
-     * counts as a new one, from today).
+     * counts as a new one, from today). When the student already holds another
+     * active cohort here, the institution's admins get one informational alert.
      */
     @Transactional
     public CohortEnrollment enroll(User student, Cohort cohort, User actor) {
@@ -84,6 +87,9 @@ public class CohortEnrollmentService {
                     ? "You are already enrolled in " + cohort.getName()
                     : student.getFullName() + " is already in " + cohort.getName());
         }
+        List<CohortEnrollment> others = cohortEnrollmentRepository
+                .findActiveInInstitution(student, cohort.getInstitution().getId());
+
         CohortEnrollment enrollment = row.orElseGet(() -> {
             CohortEnrollment fresh = new CohortEnrollment();
             fresh.setStudent(student);
@@ -95,6 +101,16 @@ public class CohortEnrollmentService {
         CohortEnrollment saved = cohortEnrollmentRepository.save(enrollment);
         backfillOpenAssignments(student, cohort);
 
+        if (!others.isEmpty()) {
+            domainEvents.publish(new StudentAddedToAnotherCohortEvent(cohort.getInstitution().getId(), actor.getId(),
+                    student.getId(), student.getPublicId(), student.getFullName(),
+                    cohort.getId(), cohort.getName(),
+                    others.stream().map(e -> e.getCohort().getId()).toList(),
+                    others.stream().map(e -> e.getCohort().getName()).toList()));
+            // The alert is audited by type only: no actor, student or cohort.
+            auditLogService.log(null, "SYSTEM", AuditAction.CREATE, "Notification", null, null,
+                    "{\"type\":\"" + NotificationType.STUDENT_ADDED_TO_ANOTHER_COHORT + "\"}");
+        }
         return saved;
     }
 
@@ -120,7 +136,7 @@ public class CohortEnrollmentService {
     // enrollment ends (history kept, PRD 18.3) and B's starts from today, so the
     // late-joiner rule keeps earlier sessions and assignments out of B's rates.
     // Any other cohort the student is in is untouched. Needs MANAGE_ENROLLMENTS
-    // for both.
+    // for both. A move never sends the several-cohorts alert.
     @Transactional
     public CohortEnrollment moveByAdmin(User student, Cohort from, Cohort to, User caller) {
         requireEnrollable(student, to);

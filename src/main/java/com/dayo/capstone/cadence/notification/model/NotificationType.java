@@ -23,5 +23,8 @@ public enum NotificationType {
     REDO_DUE_SOON,
     REVIEW_WAITING_DIGEST,
     NEW_MESSAGE,
-    ANNOUNCEMENT_POSTED
+    ANNOUNCEMENT_POSTED,
+    // Admins: a student now holds another active cohort alongside one in this
+    // institution. Informational; the student never gets it.
+    STUDENT_ADDED_TO_ANOTHER_COHORT
 }
