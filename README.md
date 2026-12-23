@@ -31,13 +31,19 @@ isn't touched, so a password changed in the app stays changed.
 | Branch | What runs |
 |---|---|
 | `feature/*`, `fix/*`, `ci/*`, `develop`, PRs into `develop`/`main` | **CI** (`.github/workflows/ci.yml`): build, all tests, Docker image build |
-| `main` | **Deploy** (`.github/workflows/deploy.yml`): tests again, then `railway up` |
+| `main` | **Deploy** (`.github/workflows/deploy.yml`): tests again, then `railway up` (retired — see below) |
 
 `develop` is the integration branch; `main` only moves by a `develop → main` pull request, and every
 push to it is a production deploy. The web app (`capstone_frontend`) follows the same rule and deploys
 to Vercel.
 
-### Railway setup (one-off)
+### Railway setup (retired)
+
+> **Not the deployment target any more.** The Railway trial has ended; production will run on a VM
+> behind a reverse proxy, set up later. `deploy.yml` still contains the Railway steps until that work
+> replaces it: while the old `RAILWAY_TOKEN` secret is set, a push to `main` runs them and fails;
+> without it the job passes with a warning and deploys nothing. The variables in step 2 and the
+> migration step apply to any host. Kept for reference:
 
 1. Create a project with a **PostgreSQL** database and an empty service (e.g. `cadence-api`). Turn off
    the service's own GitHub auto-deploy — the workflow deploys it, only after tests pass.
@@ -165,13 +171,13 @@ on iPhone/iPad only from the Home Screen app, iOS 16.4+). It's extra, like email
 | Variable | Notes |
 |---|---|
 | `VAPID_PUBLIC_KEY` | base64url, 65-byte uncompressed P-256 point (starts with `B`, 87 chars) |
-| `VAPID_PRIVATE_KEY` | base64url, 32-byte private scalar (43 chars). **Secret** — Railway only, never in the repo or the frontend |
+| `VAPID_PRIVATE_KEY` | base64url, 32-byte private scalar (43 chars). **Secret** — production server only, never in the repo or the frontend |
 | `VAPID_SUBJECT` | a contact for push services: `mailto:you@example.com` or an `https://` URL |
 | `PUSH_ALLOWED_HOSTS` | optional; default `fcm.googleapis.com,android.googleapis.com,push.services.mozilla.com,notify.windows.com,push.apple.com` (suffix match) |
 | `PUSH_TTL_SECONDS` | optional; how long a push service holds an undelivered message, default `86400` |
 | `FRONTEND_URL` | already set; the base of each notification's link |
 
-Set these on the **Railway** API service. Nothing new is needed on **Vercel**: the web app fetches
+Set these in the production API environment. Nothing new is needed on **Vercel**: the web app fetches
 the public key from the API.
 
 **Generating a VAPID key pair** (once per environment; keep the same pair afterwards — changing it
@@ -340,8 +346,9 @@ Mail from your own domain is only trusted when DNS says the provider may send fo
 
 - The web app is expected on **Vercel**. This backend — long-running, with scheduled jobs and
   PostgreSQL — can't run on Vercel's serverless model and needs a separate host.
-- **Many hosts block outbound SMTP (ports 465/587) on free plans.** Railway does on Free, Trial and Hobby
-  and recommends an HTTPS email API instead. On such hosts use `brevo-api` or `resend-api`; with SMTP a
+- **Many hosts block outbound SMTP (ports 465/587) on free plans**, and some cloud providers block it
+  by default on new VMs, recommending an HTTPS email API instead. On such hosts use `brevo-api` or
+  `resend-api`; with SMTP a
   blocked port shows up as connection timeouts in the logs (it fails within 5 seconds and the user is
   never kept waiting). Check your host's SMTP policy before choosing `smtp` in production.
 
@@ -371,7 +378,7 @@ stops working when the number changes. If every send attempt fails, the code is 
 count against the limits, so the user can ask again straight away.
 
 **The per-IP cap needs the real client IP.** The app reads the connection's address; behind a proxy
-(Railway) that's the proxy, so every user would share one cap. Configure forwarded headers at
-deployment, restricted to the proxy, before switching phone verification on.
+(the reverse proxy in production) that's the proxy, so every user would share one cap. Configure
+forwarded headers at deployment, trusted from the reverse proxy only, before switching phone verification on.
 
-The `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) marks a production deployment: set it on Railway.
+The `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) marks a production deployment: set it in production.
