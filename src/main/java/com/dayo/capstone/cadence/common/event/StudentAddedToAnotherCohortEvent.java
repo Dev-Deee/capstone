@@ -5,8 +5,10 @@ import java.util.UUID;
 
 /**
  * A student gained an active enrollment while already holding another in the
- * same institution (join by code, staff invite, admin add; not a move, not a
- * first enrollment). Informational, for the institution's admins.
+ * same institution: invite-code join or admin add (not a move, not a first
+ * enrollment). A staff invite can't raise it: accepting one is refused for
+ * someone who is already a member, so they hold no cohort here yet.
+ * Informational, for the institution's admins.
  */
 public class StudentAddedToAnotherCohortEvent extends DomainEvent {
     private final Long studentId;

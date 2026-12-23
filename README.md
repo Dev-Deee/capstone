@@ -114,7 +114,7 @@ service ── DomainEvents.publish(event) ──► (after commit, async) Notif
 | `CoursePublishedEvent` | the course's audience (its cohorts, or every student) | **wired** (a course is published, now or on schedule) |
 | `NewMessageEvent` | the message's recipient | **wired** (`NEW_MESSAGE`, in-app only; collapsed — no new one while one for that conversation is still unread; reading the conversation marks it read) |
 | `AnnouncementPostedEvent` | students actively enrolled in the chosen cohorts | **wired** (`ANNOUNCEMENT_POSTED`, in-app only) |
-| `StudentAddedToAnotherCohortEvent` | the institution's `SUPER_ADMIN`s and `MANAGE_COHORTS` holders for either cohort (a cohort-scoped grant only for its own); never the student or the person who made the change | **wired** (`STUDENT_ADDED_TO_ANOTHER_COHORT`, in-app only; a student gains a cohort alongside another here by code, staff invite or admin add — not a move, not a first enrolment; audited by type only) |
+| `StudentAddedToAnotherCohortEvent` | the institution's `SUPER_ADMIN`s and `MANAGE_COHORTS` holders for either cohort (a cohort-scoped grant only for its own); never the student or the person who made the change | **wired** (`STUDENT_ADDED_TO_ANOTHER_COHORT`, in-app only; a student gains a cohort alongside another here by invite-code join or admin add — not a move, not a first enrolment, and never from a staff invite, since accepting one is refused for someone already a member; audited by type only) |
 | Extension approved / denied | the student | later stage |
 | Extension requested | the facilitator | later stage |
 | Check-in awaiting biometric (still pending after N min) | the student | later stage |
