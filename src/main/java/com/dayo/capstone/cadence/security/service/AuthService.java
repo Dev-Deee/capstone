@@ -203,21 +203,26 @@ public class AuthService {
         }
 
         String hash = jwtService.hashToken(rawRefreshToken);
-        Optional<RefreshToken> refresh = refreshTokenRepository.findByTokenHash(hash);
+        // Only a refresh token this call revokes: one already revoked means this
+        // session was already signed out, so a repeat logout records nothing.
+        Optional<RefreshToken> refresh = refreshTokenRepository.findByTokenHash(hash).filter(t -> !t.isRevoked());
         refresh.ifPresent(token -> {
             token.setRevoked(true);
             token.setRevokedAt(LocalDateTime.now());
             refreshTokenRepository.save(token);
         });
 
-        // Whoever the tokens name; a logout with neither token valid names no one
-        // and is not recorded. Details hold nothing: no token values.
-        if (who == null && refresh.isPresent()) {
-            User owner = refresh.get().getUser();
-            who = owner.getPublicId();
-            role = owner.isPlatformAdmin() ? "[PLATFORM_ADMIN]" : owner.getRoles().toString();
+        // Recorded once per session, when its refresh token is revoked here. The
+        // actor is whoever the access token names, else the refresh token's owner.
+        // Details hold nothing: no token values.
+        if (refresh.isPresent()) {
+            if (who == null) {
+                User owner = refresh.get().getUser();
+                who = owner.getPublicId();
+                role = owner.isPlatformAdmin() ? "[PLATFORM_ADMIN]" : owner.getRoles().toString();
+            }
+            auditLogService.log(who, role, AuditAction.LOGOUT, "User", who);
         }
-        if (who != null) auditLogService.log(who, role, AuditAction.LOGOUT, "User", who);
 
         log.info("Logout completed: refresh token revoked, access token blacklisted");
     }

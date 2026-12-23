@@ -243,8 +243,18 @@ class OverrideMonitoringTest extends IntegrationTestBase {
                     assertThat(a.getEntityPublicId()).isEqualTo(solo.getPublicId().toString());
                     assertThat(a.getAfterState()).isEqualTo("{\"view\":\"override-flags\"}");
                 });
+        assertThat(call("POST", "/api/platform/override-flags/" + flag.getPublicId() + "/acknowledge",
+                null, pt).text("status")).isEqualTo("ACKNOWLEDGED");
         assertThat(call("POST", "/api/platform/override-flags/" + flag.getPublicId() + "/resolve",
                 Map.of("note", "Talked it through"), pt).text("status")).isEqualTo("RESOLVED");
+        // Both decisions are audited as the platform admin, with the statuses only (no note).
+        assertThat(auditLogRepository.findAll()).filteredOn(a -> a.getAction() == com.dayo.capstone.cadence.audit.enums.AuditAction.UPDATE
+                        && platform.getPublicId().toString().equals(a.getActorPublicId())
+                        && flag.getPublicId().toString().equals(a.getEntityPublicId()))
+                .extracting(a -> a.getActorRole() + " " + a.getEntityType() + " " + a.getBeforeState() + " -> " + a.getAfterState())
+                .containsExactlyInAnyOrder(
+                        "[PLATFORM_ADMIN] OverrideReviewFlag {\"status\":\"OPEN\"} -> {\"status\":\"ACKNOWLEDGED\"}",
+                        "[PLATFORM_ADMIN] OverrideReviewFlag {\"status\":\"ACKNOWLEDGED\"} -> {\"status\":\"RESOLVED\"}");
         // A flag routed to reviewers isn't the platform's to act on.
         records(c1, 20, 5);
         OverrideReviewFlag local = monitoring.evaluate(inst.getId(), facilitator.getId()).orElseThrow();

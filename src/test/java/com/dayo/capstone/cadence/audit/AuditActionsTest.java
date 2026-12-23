@@ -73,6 +73,16 @@ class AuditActionsTest extends IntegrationTestBase {
             assertThat(a.getBeforeState()).isNull();
             assertThat(a.getAfterState()).isNull();
         });
+        // A second logout with the same, now dead, tokens writes no new row.
+        assertThat(call("POST", "/api/auth/logout", refresh, access).status()).isEqualTo(204);
+        assertThat(rows(AuditAction.LOGOUT, u)).hasSize(1);
+        // A valid access token with a refresh token that names no session records nothing.
+        Resp again = call("POST", "/api/auth/login", Map.of("identifier", u.getEmail(), "password", PASSWORD), null);
+        assertThat(call("POST", "/api/auth/logout", "\"not-a-refresh-token\"", again.text("accessToken")).status()).isEqualTo(204);
+        assertThat(rows(AuditAction.LOGOUT, u)).hasSize(1);
+        // Signing out of that second session with its own refresh token is recorded.
+        assertThat(call("POST", "/api/auth/logout", again.text("refreshToken"), again.text("accessToken")).status()).isEqualTo(204);
+        assertThat(rows(AuditAction.LOGOUT, u)).hasSize(2);
         // Logging out with tokens that name no one (forged) records nothing.
         long before = auditLogRepository.count();
         assertThat(call("POST", "/api/auth/logout", "\"not-a-refresh-token\"", "not.a.jwt").status()).isEqualTo(204);
