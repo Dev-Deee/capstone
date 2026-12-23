@@ -12,5 +12,11 @@ public record FacilitatorCohortResponse(
         UUID cohortPublicId,
         UUID subjectPublicId,
         LocalDateTime assignedAt,
-        boolean isActive
+        boolean isActive,
+        // For the admin list. facilitatorActive is false when the facilitator's
+        // account or membership here is suspended: the assignment is still listed.
+        String facilitatorName,
+        String cohortName,
+        String subjectName,
+        boolean facilitatorActive
 ) {}

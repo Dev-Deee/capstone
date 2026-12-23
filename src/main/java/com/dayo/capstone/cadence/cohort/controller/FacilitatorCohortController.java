@@ -59,6 +59,34 @@ public class FacilitatorCohortController {
                 .body(facilitatorCohortService.assign(request, callerInstitution));
     }
 
+    // The institution's active assignments, for the admin screen. SUPER_ADMIN
+    // sees all; otherwise MANAGE_FACILITATOR_ASSIGNMENTS, and a cohort-scoped
+    // grant sees only its cohort. Optional ?cohortPublicId= narrows to one cohort.
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping
+    public ResponseEntity<List<FacilitatorCohortResponse>> list(
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @RequestParam(required = false) UUID cohortPublicId
+    ) {
+        User caller = userService.findEntityByPublicId(principal.userPublicId());
+        Institution institution = institutionService.findEntityByUserPublicId(principal.userPublicId());
+        return ResponseEntity.ok(facilitatorCohortService.listForAdmin(caller, institution, cohortPublicId));
+    }
+
+    // Ends an assignment (kept as inactive history). Same permission as assigning,
+    // for the assignment's cohort.
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/{publicId}")
+    public ResponseEntity<Void> remove(
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @PathVariable UUID publicId
+    ) {
+        User caller = userService.findEntityByPublicId(principal.userPublicId());
+        Institution institution = institutionService.findEntityByUserPublicId(principal.userPublicId());
+        facilitatorCohortService.remove(publicId, caller, institution);
+        return ResponseEntity.noContent().build();
+    }
+
     // A facilitator viewing their own assignments — self-service, no
     // admin gate needed since it's scoped to the caller's own identity.
     @GetMapping("/me")
