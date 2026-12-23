@@ -13,10 +13,10 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * PRD Section 6 — deliberately scoped to session-code verification only
- * for this pass. Hall/GPS reference points (Section 6.4), QR mode,
- * heartbeat (6.9), and device fingerprinting (6.10) layer in once this
- * core flow is proven end to end — not fields on this entity yet.
+ * PRD Section 6 — the session code is the credential. qrToken is the QR's
+ * routing token (PRD 6.1): it opens the right session's page and is never a
+ * credential. Hall/GPS reference points (6.4), heartbeat (6.9) and device
+ * fingerprinting (6.10) are not built, and have no fields here yet.
  */
 @Entity
 @Table(name = "session")
