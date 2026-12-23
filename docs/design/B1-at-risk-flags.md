@@ -1,6 +1,15 @@
 # B1: At-risk attendance flags (design brief)
 
-Status: **waiting for "approved: B1"**. No code has been written. Based on develop `62d2ed3`.
+Status: **approved 23 Dec 2026**, with the answers below. Based on develop `62d2ed3`.
+
+> **Decisions (Dayo, "approved: B1"):**
+> 1. The thresholds as proposed, as settings with those defaults.
+> 2. Attendance flags only. `PerformanceInference` is a later phase.
+> 3. **Flags stay open until a person resolves them.** The nightly job records whether the pattern is still present. While a flag is open or acknowledged, there's no duplicate.
+> 4. Students don't see their own flags in B1.
+> 5. Subject flags notify the subject's facilitators and holders of `VIEW_AT_RISK_FLAGS`. **Cohort-wide flags go to admins only.** One notification per recipient per night.
+>
+> Where the text below differs, these decisions win. In particular, there's no automatic `CLEARED` resolution.
 
 ## What the PRD says
 
@@ -43,7 +52,8 @@ AttendanceFlag (BaseEntity: id, publicId, createdAt)
   triggerMetrics JSON   snapshot at detection: attended, eligible, rate, window, streak
   detectedAt, acknowledgedAt, resolvedAt
   status ENUM           OPEN | ACKNOWLEDGED | RESOLVED   (same as PerformanceInference, 13.3)
-  resolution ENUM       nullable: REVIEWED | CLEARED   (CLEARED = the pattern ended on its own)
+  stillPresent BOOLEAN  set by each nightly run: is the pattern still there?
+  lastCheckedAt         when the job last evaluated it
   note                  nullable, max 1,000; never copied into the audit log or notifications
 ```
 
@@ -67,7 +77,7 @@ Records still `PENDING_BIOMETRIC` are left out of both counts, so an unfinished 
 
 Daily resumption is cohort-level data with no subject, which is why it's cohort-wide by nature (13.3's "null for genuinely cohort-wide patterns").
 
-**When the pattern ends** (the rule stops firing at a nightly run), an open or acknowledged flag is resolved automatically with `resolution = CLEARED`. That keeps the resolution-time metric honest, and the flag stays in the history. Resolving by hand sets `REVIEWED`.
+**When the pattern ends**, the flag stays open until a person resolves it. Each nightly run sets `stillPresent` (true or false) and `lastCheckedAt`, and refreshes `triggerMetrics`. The screen shows "Pattern no longer present" so a reviewer can close it quickly. If the pattern returns while the flag is still open, `stillPresent` goes back to true, with no new flag. A new flag can only follow a resolved one.
 
 ### Who sees and acts
 
@@ -84,7 +94,7 @@ Every status change is audited (UPDATE on `AttendanceFlag`, statuses only, no no
 ### Notifications (PRD 12)
 
 - A new event, `AttendanceFlaggedEvent`, fires on a **new** flag only. Updates and repeats don't fire it.
-- A new `NotificationType.AT_RISK_FLAG_RAISED` goes to the subject's facilitators (subject flags) and to admins holding the permission. In-app only, using the existing backbone.
+- A new `NotificationType.AT_RISK_FLAG_RAISED`. **Subject flags** go to the subject's facilitators in that cohort and to holders of `VIEW_AT_RISK_FLAGS` covering the cohort. **Cohort-wide flags** go to admins only: permission holders and the super admin. In-app only, using the existing backbone.
 - A cohort's new flags are combined into **one notification per recipient per night**, not one per student.
 - Withdrawn students produce no flags; this lines up with A3.
 - Wording is neutral. For example: "3 students in Cohort Alpha have an attendance pattern worth a look in Mathematics."
@@ -126,7 +136,7 @@ app.at-risk.min-daily-days  5
 - Withdrawn students are excluded.
 - The 13.3 case: all of one subject and none of another flags that subject, not the cohort average.
 - `SEVERAL_SUBJECTS` rolls up flags, not numbers.
-- One open flag per key; reruns change nothing; auto-clear works.
+- One open flag per key; reruns add nothing; `stillPresent` flips when the pattern ends and returns; a new flag appears only after a resolved one.
 - Visibility: a facilitator sees only their subject, the cohort-scoped admin only their cohorts, another institution gets 404.
 - Audit rows have no note. There's one notification per recipient per night.
 
@@ -137,7 +147,7 @@ The screens follow the approved design system (D2). They're listed here and buil
 - a flags list with filters;
 - a flag detail with acknowledge/resolve.
 
-## Questions for approval
+## Questions for approval (answered above)
 
 1. **Thresholds.** 75% over 28 days, at least 4 sessions; 3 in a row; daily check-in 75% over at least 5 days. Accept, or give numbers?
 2. **Scope.** B1 is attendance flags only, and `PerformanceInference` becomes a later phase. Agree?
