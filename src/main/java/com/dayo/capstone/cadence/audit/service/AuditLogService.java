@@ -14,6 +14,9 @@ import java.util.UUID;
  * Called by any module needing to record a privileged action — never
  * bypassed for anything Section 9 names explicitly (overrides,
  * approvals/denials, consent changes, disputes, exports, deletions, logins).
+ * AuditAction says which values are recorded today and which are reserved for
+ * features not built yet (exports; disputes will add their own value). The
+ * before/after details never hold secrets: no passwords, tokens or codes.
  */
 @Slf4j
 @Service
