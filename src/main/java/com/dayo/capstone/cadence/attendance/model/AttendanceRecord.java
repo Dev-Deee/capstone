@@ -46,4 +46,11 @@ public class  AttendanceRecord extends BaseEntity {
     // abandoned confirmation; true only after a verified on-device assertion.
     @Column(name = "web_authn_verified")
     private Boolean webAuthnVerified;
+
+    // PRD Section 6.6: who made the manual override (null for a normal check-in,
+    // and for older overrides the audit-log backfill couldn't match). Override-rate
+    // monitoring counts only a facilitator's own overrides on their own sessions.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "overridden_by")
+    private User overriddenBy;
 }

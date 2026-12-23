@@ -183,6 +183,7 @@ public class AttendanceRecordService {
         record.setStatus(request.getStatus());
         record.setVerificationMethod(VerificationMethod.MANUAL_OVERRIDE);
         record.setOverrideReason(request.getReason());
+        record.setOverriddenBy(caller);
         record.setSubmittedAt(LocalDateTime.now());
         AttendanceRecord saved = attendanceRecordRepository.save(record);
 

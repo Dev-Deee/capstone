@@ -11,5 +11,8 @@ public enum Permission {
     VIEW_INSTITUTION_ANALYTICS,
     MANAGE_ASSIGNMENTS,
     MANAGE_ENROLLMENTS,
-    MANAGE_COURSES
+    MANAGE_COURSES,
+    // PRD Section 6.6: review facilitators' override-rate flags
+    // (institution-wide, or for the cohorts the facilitator taught).
+    REVIEW_ATTENDANCE_OVERRIDES
 }
