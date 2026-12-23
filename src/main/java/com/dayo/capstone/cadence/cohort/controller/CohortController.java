@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.cohort.controller;
 
+import com.dayo.capstone.cadence.cohort.dto.request.MoveStudentRequest;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.cohort.dto.request.CreateCohortRequest;
 import com.dayo.capstone.cadence.cohort.dto.request.EnrollStudentRequest;
@@ -62,9 +63,8 @@ public class CohortController {
         return ResponseEntity.status(HttpStatus.CREATED).body(cohortService.create(request, institution));
     }
 
-    // Enroll a student in this cohort, or move them here from their current one.
-    // Admin/super-admin only — students can't move themselves. Permission checks
-    // (MANAGE_ENROLLMENTS for both cohorts), history handling and audit live in the service.
+    // Admin "add to cohort": the student keeps any other cohorts they're in (several
+    // are allowed). MANAGE_ENROLLMENTS for this cohort; audit lives in the service.
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     @PostMapping("/{cohortPublicId}/enrollments")
     public ResponseEntity<UserResponse> enrollStudent(
@@ -76,7 +76,26 @@ public class CohortController {
         Institution callerInstitution = institutionService.findEntityByUserPublicId(principal.userPublicId());
         Cohort cohort = cohortService.findEntityByPublicIdScopedToInstitution(cohortPublicId, callerInstitution);
         User student = userService.findInCallerInstitution(request.studentPublicId(), caller);
-        cohortEnrollmentService.assignByAdmin(student, cohort, caller);
+        cohortEnrollmentService.addByAdmin(student, cohort, caller);
+        return ResponseEntity.ok(userService.getByPublicId(student.getPublicId()));
+    }
+
+    // Admin "move from this cohort to another": only the two named cohorts change.
+    // MANAGE_ENROLLMENTS for both.
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PostMapping("/{cohortPublicId}/enrollments/{studentPublicId}/move")
+    public ResponseEntity<UserResponse> moveStudent(
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @PathVariable UUID cohortPublicId,
+            @PathVariable UUID studentPublicId,
+            @Valid @RequestBody MoveStudentRequest request
+    ) {
+        User caller = userService.findEntityByPublicId(principal.userPublicId());
+        Institution callerInstitution = institutionService.findEntityByUserPublicId(principal.userPublicId());
+        Cohort from = cohortService.findEntityByPublicIdScopedToInstitution(cohortPublicId, callerInstitution);
+        Cohort to = cohortService.findEntityByPublicIdScopedToInstitution(request.toCohortPublicId(), callerInstitution);
+        User student = userService.findInCallerInstitution(studentPublicId, caller);
+        cohortEnrollmentService.moveByAdmin(student, from, to, caller);
         return ResponseEntity.ok(userService.getByPublicId(student.getPublicId()));
     }
     // Nested under a specific cohort's own path, and given its own method

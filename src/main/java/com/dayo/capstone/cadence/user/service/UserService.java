@@ -166,9 +166,8 @@ public class UserService {
         boolean studentOnly = target.membershipIn(TenantContext.institutionId())
                 .map(m -> m.getRoles().equals(java.util.Set.of(Role.STUDENT))).orElse(false);
         if (!studentOnly) return false;
-        return cohortEnrollmentRepository.findActiveInInstitution(target, TenantContext.institutionId())
-                .map(e -> facilitatorCohortRepository.existsByFacilitatorAndCohortAndIsActiveTrue(facilitator, e.getCohort()))
-                .orElse(false);
+        return cohortEnrollmentRepository.findActiveInInstitution(target, TenantContext.institutionId()).stream()
+                .anyMatch(e -> facilitatorCohortRepository.existsByFacilitatorAndCohortAndIsActiveTrue(facilitator, e.getCohort()));
     }
 
     @Transactional
@@ -328,15 +327,19 @@ public class UserService {
     private UserResponse toResponse(User user) {
         UUID cohortPublicId = null;
         String cohortName = null;
+        List<UserResponse.CohortRef> cohorts = List.of();
 
         // Cohort membership is a student-only concept — Facilitators/Admins have
         // no CohortEnrollment row, so skip the lookup entirely for non-students.
-        // The cohort shown is the one in the institution this request acts in.
+        // Cohorts shown are those in the institution this request acts in; a
+        // student may hold several. cohortPublicId/cohortName are the oldest.
         if (user.hasRole(Role.STUDENT)) {
-            var enrollment = cohortEnrollmentRepository.findActiveInInstitution(user, TenantContext.institutionId());
-            if (enrollment.isPresent()) {
-                cohortPublicId = enrollment.get().getCohort().getPublicId();
-                cohortName = enrollment.get().getCohort().getName();
+            cohorts = cohortEnrollmentRepository.findActiveInInstitution(user, TenantContext.institutionId()).stream()
+                    .map(e -> new UserResponse.CohortRef(e.getCohort().getPublicId(), e.getCohort().getName()))
+                    .toList();
+            if (!cohorts.isEmpty()) {
+                cohortPublicId = cohorts.get(0).publicId();
+                cohortName = cohorts.get(0).name();
             }
         }
 
@@ -357,6 +360,7 @@ public class UserService {
                 .consentGiven(user.isConsentGiven())
                 .createdAt(user.getCreatedAt())
                 .cohortPublicId(cohortPublicId)
+                .cohorts(cohorts)
                 .cohortName(cohortName)
                 .institutionStudentId(user.getInstitutionStudentId())
                 // Active here: the account is enabled AND their membership in this institution is.

@@ -171,8 +171,8 @@ class NotificationBackboneTest extends IntegrationTestBase {
         User owner = user("owner");
         member(owner, inst, Role.SUPER_ADMIN);
         Cohort other = cohort(inst);
-        Resp moved = call("POST", "/api/cohorts/" + other.getPublicId() + "/enrollments",
-                Map.of("studentPublicId", student.getPublicId().toString()), login(owner));
+        Resp moved = call("POST", "/api/cohorts/" + cohort.getPublicId() + "/enrollments/" + student.getPublicId() + "/move",
+                Map.of("toCohortPublicId", other.getPublicId().toString()), login(owner));
         assertThat(moved.status()).isBetween(200, 201);
         await(() -> notificationsOf(student).stream().anyMatch(n -> n.getType() == NotificationType.COHORT_CHANGED));
         assertThat(notificationsOf(student).get(0).getBody()).contains(cohort.getName()).contains(other.getName());

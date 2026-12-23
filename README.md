@@ -102,7 +102,7 @@ service ── DomainEvents.publish(event) ──► (after commit, async) Notif
 | Event | Notifies | Status |
 |---|---|---|
 | `AttendanceOverriddenEvent` | the student | **wired** (class + resumption overrides) — also emailed by default |
-| `StudentCohortChangedEvent` | the student | **wired** (admin enrols / moves a student) |
+| `StudentCohortChangedEvent` | the student | **wired** (admin adds a student to a cohort, or moves them from one cohort to another) |
 | `InviteAcceptedEvent` | the inviter | **wired** (staff, co-owner and student invites) |
 | Assignment published / closed | cohort students | later stage |
 | `AssignmentDueSoonEvent` | students who haven't handed in | **wired** (automatic nudge, below) — also emailed by default |

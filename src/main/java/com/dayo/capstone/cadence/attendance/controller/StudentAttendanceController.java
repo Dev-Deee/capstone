@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.attendance.controller;
 
+import java.util.UUID;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.dayo.capstone.cadence.attendance.dto.response.SessionAttendanceHistoryEntry;
 import com.dayo.capstone.cadence.attendance.service.AttendanceRecordService;
 import com.dayo.capstone.cadence.security.CadencePrincipal;
@@ -28,9 +30,10 @@ public class StudentAttendanceController {
     @PreAuthorize("hasRole('STUDENT')")
     @GetMapping("/me/session-attendance-history")
     public ResponseEntity<List<SessionAttendanceHistoryEntry>> getMySessionHistory(
-            @AuthenticationPrincipal CadencePrincipal principal
+            @AuthenticationPrincipal CadencePrincipal principal,
+            @RequestParam(required = false) UUID cohortPublicId // default: all my cohorts here
     ) {
         User student = userService.findEntityByPublicId(principal.userPublicId());
-        return ResponseEntity.ok(attendanceRecordService.getSessionHistory(student));
+        return ResponseEntity.ok(attendanceRecordService.getSessionHistory(student, cohortPublicId));
     }
 }

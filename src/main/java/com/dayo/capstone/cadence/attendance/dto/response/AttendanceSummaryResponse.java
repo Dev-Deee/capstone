@@ -8,5 +8,6 @@ public record AttendanceSummaryResponse(
         int daysPresent,
         int daysAbsent,
         int percentPresent,
+        // The cohort, or the cohorts' names joined with ", " when the summary covers several.
         String cohortName
 ) {}

@@ -151,29 +151,22 @@ public class CohortInviteCodeService {
         return new InviteCodeSendResult(emails.size(), phones.size());
     }
 
-    // An existing, logged-in student redeeming a code. One active enrollment per
-    // student per institution: joining a cohort at another institution is fine,
-    // but moving between cohorts within one stays an admin action.
+    // An existing, logged-in student redeeming a code. A student may be in several
+    // cohorts, here and at other institutions; enroll() alerts admins when this
+    // adds a cohort alongside another here. Moving between cohorts stays an admin action.
     @Transactional
     public CohortResponse join(String rawCode, User student) {
         CohortInviteCode invite = resolveRedeemable(rawCode);
         Cohort cohort = invite.getCohort();
 
 
-        // Only this institution is consulted, so the message can't reveal another one.
-        cohortEnrollmentRepository.findActiveInInstitution(student, cohort.getInstitution().getId()).ifPresent(existing -> {
-            if (existing.getCohort().getId().equals(cohort.getId())) {
-                throw new IllegalArgumentException("You are already enrolled in " + cohort.getName());
-            }
-            throw new IllegalArgumentException("You are already enrolled in " + existing.getCohort().getName()
-                    + ". Ask an admin if you need to move to a different cohort.");
+        // Only this cohort is consulted, so the message can't reveal another one.
+        // Being in other cohorts (here or elsewhere) is fine: a student may hold several.
+        cohortEnrollmentRepository.findByStudentAndCohort(student, cohort).ifPresent(e -> {
+            throw new IllegalArgumentException(e.isActive()
+                    ? "You are already enrolled in " + cohort.getName()
+                    : "Your earlier enrollment in " + cohort.getName() + " was ended. Ask an admin to re-enroll you.");
         });
-        cohortEnrollmentRepository.findByStudentAndCohort(student, cohort)
-                .filter(e -> !e.isActive())
-                .ifPresent(e -> {
-                    throw new IllegalArgumentException("Your earlier enrollment in " + cohort.getName()
-                            + " was ended. Ask an admin to re-enroll you.");
-                });
 
         // The code proves the right to join; a student from another institution
         // becomes a STUDENT member of this one (multi-tenant).

@@ -13,6 +13,10 @@ import java.util.UUID;
 public record StudentAttendanceDetail(
         UUID cohortPublicId,
         String cohortName,
+        // Every cohort shown (the caller may view; oldest first). cohortPublicId/cohortName: the first.
+        List<CohortRef> cohorts,
         List<AttendanceHistoryEntry> resumption,
         List<SessionAttendanceHistoryEntry> classes
-) {}
+) {
+    public record CohortRef(UUID publicId, String name) {}
+}

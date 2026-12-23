@@ -278,8 +278,11 @@ public class InviteService {
             userAdminRoleAssignmentRepository.save(assignment);
         }
         if (invite.getRole() == Role.STUDENT && invite.getCohort() != null) {
-            // One active enrollment per student per institution; enroll() refuses a second one here.
-            cohortEnrollmentService.enroll(user, invite.getCohort());
+            // Already in this cohort: nothing to do. Otherwise enroll (alongside any other
+            // cohorts; an ended enrollment in it is reactivated).
+            boolean alreadyIn = cohortEnrollmentRepository.findByStudentAndCohort(user, invite.getCohort())
+                    .map(e -> e.isActive()).orElse(false);
+            if (!alreadyIn) cohortEnrollmentService.enroll(user, invite.getCohort());
         }
         invite.setUsed(true);
         inviteRepository.save(invite);

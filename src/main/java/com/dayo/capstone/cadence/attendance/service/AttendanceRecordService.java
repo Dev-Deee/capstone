@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.service;
 
+import com.dayo.capstone.cadence.cohort.service.CohortEnrollmentService;
 import com.dayo.capstone.cadence.common.tenant.TenantContext;
 import com.dayo.capstone.cadence.attendance.dto.request.ManualAttendanceOverrideRequest;
 import com.dayo.capstone.cadence.attendance.dto.request.MarkAttendanceRequest;
@@ -47,6 +48,7 @@ public class AttendanceRecordService {
     private final SessionRepository sessionRepository;
     private final TotpService totpService;
     private final CohortEnrollmentRepository cohortEnrollmentRepository;
+    private final CohortEnrollmentService cohortEnrollmentService;
     private final UserService userService;
     private final AuditLogService auditLogService;
     private final CheckInBiometricService checkInBiometricService;
@@ -54,26 +56,20 @@ public class AttendanceRecordService {
 
     @Transactional
     public AttendanceRecordResponse markAttendance(MarkAttendanceRequest request, User student) {
-        // Resolve the student's active cohort in the institution this session acts
-        // in (one per institution) — enrollment is the real gate
-        // (Section 18.2). A valid code from a different cohort's session must
-        // not let a student mark attendance against a session they have no
-        // business attending.
-        CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findActiveInInstitution(student, TenantContext.institutionId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "You are not enrolled in an active cohort at this institution"));
-
-        Cohort cohort = enrollment.getCohort();
-
-        // Find all currently-open sessions for this cohort, then TOTP-validate.
-        // There will normally be at most one open session per cohort at a time,
-        // but we check all to handle any overlap edge case — first match wins.
-        List<Session> candidates = sessionService.findOpenSessionsByCohort(cohort);
-        Session session = candidates.stream()
+        // The code names a session; the session names the cohort. Only open
+        // sessions of cohorts the student is in here are candidates (a student
+        // may hold several cohorts), then enrollment in the matched session's
+        // cohort is checked — enrollment is the real gate (Section 18.2), so a
+        // valid code from another cohort's session never lets a student through.
+        List<CohortEnrollment> mine = cohortEnrollmentService.activeHere(student, null);
+        Session session = mine.stream()
+                .flatMap(e -> sessionService.findOpenSessionsByCohort(e.getCohort()).stream())
                 .filter(s -> totpService.isValid(s.getCodeSecret(), request.getSessionCode(), TotpService.PERIOD_SECONDS))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Session code is invalid or has expired"));
+        cohortEnrollmentRepository.findByStudentAndCohort(student, session.getCohort())
+                .filter(CohortEnrollment::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in this session's cohort"));
 
         var existing = attendanceRecordRepository.findBySessionAndStudent(session, student);
         if (existing.isPresent()) {
@@ -205,11 +201,21 @@ public class AttendanceRecordService {
     // The student's own class-session history: the facilitator roster's left join
     // (sessions × this student's records) for one student instead of a whole cohort.
     // Sessions before enrollment are excluded, matching the resumption history.
+    // All of the student's cohorts here, newest first, or one (cohortPublicId).
     @Transactional(readOnly = true)
-    public List<SessionAttendanceHistoryEntry> getSessionHistory(User student) {
-        CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findActiveInInstitution(student, TenantContext.institutionId())
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
+    public List<SessionAttendanceHistoryEntry> getSessionHistory(User student, UUID cohortPublicId) {
+        return historyFor(student, cohortEnrollmentService.activeHere(student, cohortPublicId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SessionAttendanceHistoryEntry> historyFor(User student, List<CohortEnrollment> enrollments) {
+        return enrollments.stream()
+                .flatMap(e -> historyFor(student, e).stream())
+                .sorted(java.util.Comparator.comparing(SessionAttendanceHistoryEntry::date).reversed())
+                .toList();
+    }
+
+    private List<SessionAttendanceHistoryEntry> historyFor(User student, CohortEnrollment enrollment) {
         Cohort cohort = enrollment.getCohort();
 
         Map<Long, AttendanceRecord> bySessionId = attendanceRecordRepository
@@ -228,6 +234,8 @@ public class AttendanceRecordService {
                             .subjectName(s.getSubject().getName())
                             .status(status)
                             .markedAt(record != null ? record.getSubmittedAt() : null)
+                            .cohortPublicId(cohort.getPublicId())
+                            .cohortName(cohort.getName())
                             .build();
                 })
                 .toList();

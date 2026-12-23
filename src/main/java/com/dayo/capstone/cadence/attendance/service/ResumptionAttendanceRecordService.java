@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.service;
 
+import com.dayo.capstone.cadence.cohort.service.CohortEnrollmentService;
 import com.dayo.capstone.cadence.common.tenant.TenantContext;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.attendance.dto.request.ManualAttendanceOverrideRequest;
@@ -55,6 +56,7 @@ public class ResumptionAttendanceRecordService {
     private final ResumptionSessionRepository resumptionSessionRepository;
     private final TotpService totpService;
     private final CohortEnrollmentRepository cohortEnrollmentRepository;
+    private final CohortEnrollmentService cohortEnrollmentService;
     private final CohortService cohortService;
     private final UserService userService;
     private final AdminPermissionService adminPermissionService;
@@ -64,21 +66,17 @@ public class ResumptionAttendanceRecordService {
 
     @Transactional
     public ResumptionAttendanceRecordResponse markAttendance(MarkResumptionAttendanceRequest request, User student) {
-        // Resolve the student's active cohort — same gate as class attendance
-        // (a valid code from another cohort must not let a student through).
-        CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findActiveInInstitution(student, TenantContext.institutionId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "You are not enrolled in an active cohort at this institution"));
-
-        Cohort cohort = enrollment.getCohort();
-
-        // Find all currently-open resumption sessions for this cohort, then TOTP-validate.
-        List<ResumptionSession> candidates = resumptionSessionService.findOpenResumptionSessionsByCohort(cohort);
-        ResumptionSession session = candidates.stream()
+        // Same gate as class attendance: the code names a session, the session
+        // names the cohort, and the student must be enrolled in that cohort.
+        List<CohortEnrollment> mine = cohortEnrollmentService.activeHere(student, null);
+        ResumptionSession session = mine.stream()
+                .flatMap(e -> resumptionSessionService.findOpenResumptionSessionsByCohort(e.getCohort()).stream())
                 .filter(s -> totpService.isValid(s.getCodeSecret(), request.getResumptionCode(), TotpService.PERIOD_SECONDS))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Resumption code is invalid or has expired"));
+        cohortEnrollmentRepository.findByStudentAndCohort(student, session.getCohort())
+                .filter(CohortEnrollment::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in this session's cohort"));
 
         var existing = recordRepository.findByResumptionSessionAndStudent(session, student);
         if (existing.isPresent()) {
@@ -144,22 +142,25 @@ public class ResumptionAttendanceRecordService {
     }
 
     @Transactional(readOnly = true)
-    public AttendanceSummaryResponse getAttendanceSummary(User student) {
-        CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findActiveInInstitution(student, TenantContext.institutionId())
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
-
-        Cohort cohort = enrollment.getCohort();
-        LocalDate since = enrollment.getEnrolledAt().toLocalDate();
-        int[] stats = computeAttendance(student, cohort, since);
-        int percent = stats[0] == 0 ? 0 : (int) Math.round((stats[1] * 100.0) / stats[0]);
+    public AttendanceSummaryResponse getAttendanceSummary(User student, UUID cohortPublicId) {
+        // Every cohort the student is in here (or one), each counted from its own
+        // enrollment date; resumption days are per cohort, so they're summed.
+        List<CohortEnrollment> mine = cohortEnrollmentService.activeHere(student, cohortPublicId);
+        int total = 0, present = 0, absent = 0;
+        for (CohortEnrollment e : mine) {
+            int[] stats = computeAttendance(student, e.getCohort(), e.getEnrolledAt().toLocalDate());
+            total += stats[0];
+            present += stats[1];
+            absent += stats[2];
+        }
+        int percent = total == 0 ? 0 : (int) Math.round((present * 100.0) / total);
 
         return AttendanceSummaryResponse.builder()
-                .totalDays(stats[0])
-                .daysPresent(stats[1])
-                .daysAbsent(stats[2])
+                .totalDays(total)
+                .daysPresent(present)
+                .daysAbsent(absent)
                 .percentPresent(percent)
-                .cohortName(cohort.getName())
+                .cohortName(String.join(", ", mine.stream().map(e -> e.getCohort().getName()).toList()))
                 .build();
     }
 
@@ -224,11 +225,20 @@ public class ResumptionAttendanceRecordService {
     }
 
     @Transactional(readOnly = true)
-    public List<AttendanceHistoryEntry> getAttendanceHistory(User student) {
-        CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findActiveInInstitution(student, TenantContext.institutionId())
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
+    public List<AttendanceHistoryEntry> getAttendanceHistory(User student, UUID cohortPublicId) {
+        return historyFor(student, cohortEnrollmentService.activeHere(student, cohortPublicId));
+    }
 
+    // All of the given enrollments' resumption days, newest first.
+    @Transactional(readOnly = true)
+    public List<AttendanceHistoryEntry> historyFor(User student, List<CohortEnrollment> enrollments) {
+        return enrollments.stream()
+                .flatMap(e -> historyFor(student, e).stream())
+                .sorted(java.util.Comparator.comparing(AttendanceHistoryEntry::date).reversed())
+                .toList();
+    }
+
+    private List<AttendanceHistoryEntry> historyFor(User student, CohortEnrollment enrollment) {
         Cohort cohort = enrollment.getCohort();
         LocalDate since = enrollment.getEnrolledAt().toLocalDate();
 
@@ -247,6 +257,8 @@ public class ResumptionAttendanceRecordService {
                             .date(s.getResumptionDate())
                             .status(record != null ? record.getEffectiveStatus().name() : "ABSENT")
                             .checkedInAt(record != null ? record.getCheckedInAt() : null)
+                            .cohortPublicId(cohort.getPublicId())
+                            .cohortName(cohort.getName())
                             .build();
                 })
                 .toList();

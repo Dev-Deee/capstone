@@ -1,5 +1,7 @@
 package com.dayo.capstone.cadence.analytics.controller;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import com.dayo.capstone.cadence.cohort.model.CohortEnrollment;
 import com.dayo.capstone.cadence.admin.service.AdminPermissionService;
 import com.dayo.capstone.cadence.analytics.dto.InstitutionAnalyticsResponse;
 import com.dayo.capstone.cadence.analytics.dto.StudentAttendanceDetail;
@@ -68,27 +70,39 @@ public class InstitutionAnalyticsController {
     @GetMapping("/students/{publicId}")
     public ResponseEntity<StudentAttendanceDetail> student(
             @AuthenticationPrincipal CadencePrincipal principal,
-            @PathVariable UUID publicId
+            @PathVariable UUID publicId,
+            @RequestParam(required = false) UUID cohortPublicId
     ) {
         User caller = userService.findEntityByPublicId(principal.userPublicId());
         Institution institution = institutionService.findEntityByUserPublicId(principal.userPublicId());
         User student = userService.findInCallerInstitution(publicId, caller); // 404 outside the institution
-        Optional<Cohort> cohort = analyticsService.activeCohortIn(student, institution);
+        // A student may be in several cohorts here: show the ones this caller may
+        // view (a cohort-scoped grant sees its cohort only), or the one asked for.
+        List<CohortEnrollment> all = analyticsService.activeEnrollmentsIn(student, institution);
+        List<CohortEnrollment> visible = all.stream()
+                .filter(e -> cohortPublicId == null || e.getCohort().getPublicId().equals(cohortPublicId))
+                .filter(e -> caller.hasRole(Role.SUPER_ADMIN) || adminPermissionService.hasPermissionForCohort(
+                        caller, Permission.VIEW_INSTITUTION_ANALYTICS, e.getCohort()))
+                .toList();
         if (!caller.hasRole(Role.SUPER_ADMIN)) {
-            if (cohort.isPresent()) {
-                adminPermissionService.requirePermissionForCohort(caller, Permission.VIEW_INSTITUTION_ANALYTICS, cohort.get());
-            } else {
+            if (all.isEmpty()) {
                 adminPermissionService.requirePermission(caller, Permission.VIEW_INSTITUTION_ANALYTICS);
+            } else if (visible.isEmpty()) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Missing required permission: " + Permission.VIEW_INSTITUTION_ANALYTICS + " for this cohort");
             }
         }
-        if (cohort.isEmpty()) {
-            return ResponseEntity.ok(StudentAttendanceDetail.builder().resumption(List.of()).classes(List.of()).build());
+        if (visible.isEmpty()) {
+            return ResponseEntity.ok(StudentAttendanceDetail.builder()
+                    .cohorts(List.of()).resumption(List.of()).classes(List.of()).build());
         }
         return ResponseEntity.ok(StudentAttendanceDetail.builder()
-                .cohortPublicId(cohort.get().getPublicId())
-                .cohortName(cohort.get().getName())
-                .resumption(resumptionAttendanceRecordService.getAttendanceHistory(student))
-                .classes(attendanceRecordService.getSessionHistory(student))
+                .cohortPublicId(visible.get(0).getCohort().getPublicId())
+                .cohortName(visible.get(0).getCohort().getName())
+                .cohorts(visible.stream().map(e -> new StudentAttendanceDetail.CohortRef(
+                        e.getCohort().getPublicId(), e.getCohort().getName())).toList())
+                .resumption(resumptionAttendanceRecordService.historyFor(student, visible))
+                .classes(attendanceRecordService.historyFor(student, visible))
                 .build());
     }
 }

@@ -108,7 +108,7 @@ public class MembershipService {
             requireAnotherOwner(membership, institution, target.getId().equals(caller.getId()) ? "leave" : "remove");
         }
         cohortEnrollmentRepository.findActiveInInstitution(target, institution.getId())
-                .ifPresent(e -> {
+                .forEach(e -> {
                     e.setActive(false);
                     cohortEnrollmentRepository.save(e);
                 });

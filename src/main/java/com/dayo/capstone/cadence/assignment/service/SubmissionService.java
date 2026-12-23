@@ -29,6 +29,7 @@ import java.util.UUID;
 public class SubmissionService {
 
     private final SubmissionRepository submissionRepository;
+    private final com.dayo.capstone.cadence.cohort.repository.CohortEnrollmentRepository cohortEnrollmentRepository;
     private final AssignmentRepository assignmentRepository;
     private final ExtensionRequestRepository extensionRequestRepository;
     private final FileStorageService fileStorageService;
@@ -120,11 +121,19 @@ public class SubmissionService {
     }
 
     @Transactional(readOnly = true)
-    public List<SubmissionResponse> getMine(User student) {
-        // A student may be in cohorts at several institutions: list this one's only.
+    public List<SubmissionResponse> getMine(User student, UUID cohortPublicId) {
+        // A student may be in several cohorts, here and at other institutions:
+        // list this institution's (every cohort they've been in here, so work from
+        // a cohort they were moved out of stays visible), or one cohort's. A cohort
+        // they've never been enrolled in here is a 404.
         Long here = com.dayo.capstone.cadence.common.tenant.TenantContext.institutionId();
+        if (cohortPublicId != null && (here == null || !cohortEnrollmentRepository
+                .existsByStudentAndCohort_PublicIdAndCohort_Institution_Id(student, cohortPublicId, here))) {
+            throw new ResourceNotFoundException("You're not enrolled in that cohort");
+        }
         return submissionRepository.findByStudent(student).stream()
                 .filter(s -> here != null && s.getAssignment().getCohort().getInstitution().getId().equals(here))
+                .filter(s -> cohortPublicId == null || s.getAssignment().getCohort().getPublicId().equals(cohortPublicId))
                 .map(this::toResponse)
                 .toList();
     }
