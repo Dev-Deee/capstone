@@ -14,6 +14,12 @@ import java.util.UUID;
 
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
     Optional<Membership> findByUserAndInstitution(User user, Institution institution);
+
+    // Serialises enrollment changes for one student in one institution, so two
+    // parallel joins can't leave two active enrollments there.
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Membership m WHERE m.user = :user AND m.institution = :institution")
+    Optional<Membership> lockByUserAndInstitution(@Param("user") User user, @Param("institution") Institution institution);
     boolean existsByUserAndInstitution(User user, Institution institution);
     List<Membership> findByUserOrderByCreatedAtAsc(User user);
     @Query("SELECT m FROM Membership m JOIN FETCH m.institution WHERE m.user.publicId = :userPublicId AND m.institution.publicId = :institutionPublicId")

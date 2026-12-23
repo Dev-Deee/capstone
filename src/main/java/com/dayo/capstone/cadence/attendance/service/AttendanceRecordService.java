@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.attendance.service;
 
+import com.dayo.capstone.cadence.common.tenant.TenantContext;
 import com.dayo.capstone.cadence.attendance.dto.request.ManualAttendanceOverrideRequest;
 import com.dayo.capstone.cadence.attendance.dto.request.MarkAttendanceRequest;
 import com.dayo.capstone.cadence.attendance.dto.response.AttendanceRecordResponse;
@@ -53,14 +54,15 @@ public class AttendanceRecordService {
 
     @Transactional
     public AttendanceRecordResponse markAttendance(MarkAttendanceRequest request, User student) {
-        // Resolve the student's active cohort — enrollment is the real gate
+        // Resolve the student's active cohort in the institution this session acts
+        // in (one per institution) — enrollment is the real gate
         // (Section 18.2). A valid code from a different cohort's session must
         // not let a student mark attendance against a session they have no
         // business attending.
         CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findByStudentAndIsActiveTrue(student)
+                .findActiveInInstitution(student, TenantContext.institutionId())
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "You are not enrolled in any active cohort"));
+                        "You are not enrolled in an active cohort at this institution"));
 
         Cohort cohort = enrollment.getCohort();
 
@@ -206,8 +208,8 @@ public class AttendanceRecordService {
     @Transactional(readOnly = true)
     public List<SessionAttendanceHistoryEntry> getSessionHistory(User student) {
         CohortEnrollment enrollment = cohortEnrollmentRepository
-                .findByStudentAndIsActiveTrue(student)
-                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in any active cohort"));
+                .findActiveInInstitution(student, TenantContext.institutionId())
+                .orElseThrow(() -> new IllegalArgumentException("You are not enrolled in an active cohort at this institution"));
         Cohort cohort = enrollment.getCohort();
 
         Map<Long, AttendanceRecord> bySessionId = attendanceRecordRepository

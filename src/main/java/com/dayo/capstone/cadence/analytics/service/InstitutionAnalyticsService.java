@@ -140,15 +140,13 @@ public class InstitutionAnalyticsService {
     }
 
     /**
-     * The student's active cohort, only if it belongs to {@code institution}.
-     * A student's active enrolment is still one per account across institutions,
-     * so without this check an admin could read another institution's records.
+     * The student's active cohort in {@code institution} (one per institution;
+     * the student may be in a cohort elsewhere too, which this never returns).
      */
     @Transactional(readOnly = true)
     public Optional<Cohort> activeCohortIn(com.dayo.capstone.cadence.user.model.User student, Institution institution) {
-        return enrollmentRepository.findByStudentAndIsActiveTrue(student)
+        return enrollmentRepository.findActiveInInstitution(student, institution.getId())
                 .map(CohortEnrollment::getCohort)
-                .filter(c -> c.getInstitution().getId().equals(institution.getId()))
                 .map(c -> { c.getName(); return c; });
     }
 

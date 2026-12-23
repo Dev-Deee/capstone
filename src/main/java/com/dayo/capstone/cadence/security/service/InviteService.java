@@ -278,10 +278,7 @@ public class InviteService {
             userAdminRoleAssignmentRepository.save(assignment);
         }
         if (invite.getRole() == Role.STUDENT && invite.getCohort() != null) {
-            // One active enrollment per student (platform-wide, for now).
-            if (cohortEnrollmentRepository.findByStudentAndIsActiveTrue(user).isPresent()) {
-                throw new IllegalArgumentException("You're already enrolled in a cohort. Ask the institution to invite you without one.");
-            }
+            // One active enrollment per student per institution; enroll() refuses a second one here.
             cohortEnrollmentService.enroll(user, invite.getCohort());
         }
         invite.setUsed(true);

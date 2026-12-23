@@ -107,8 +107,7 @@ public class MembershipService {
         if (membership.hasRole(Role.SUPER_ADMIN)) {
             requireAnotherOwner(membership, institution, target.getId().equals(caller.getId()) ? "leave" : "remove");
         }
-        cohortEnrollmentRepository.findByStudentAndIsActiveTrue(target)
-                .filter(e -> e.getCohort().getInstitution().getId().equals(institution.getId()))
+        cohortEnrollmentRepository.findActiveInInstitution(target, institution.getId())
                 .ifPresent(e -> {
                     e.setActive(false);
                     cohortEnrollmentRepository.save(e);

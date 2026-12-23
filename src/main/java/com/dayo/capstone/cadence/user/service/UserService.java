@@ -158,7 +158,7 @@ public class UserService {
 
     private boolean teachesStudent(User facilitator, User target) {
         if (!target.getRoles().equals(java.util.Set.of(Role.STUDENT))) return false;
-        return cohortEnrollmentRepository.findByStudentAndIsActiveTrue(target)
+        return cohortEnrollmentRepository.findActiveInInstitution(target, TenantContext.institutionId())
                 .map(e -> facilitatorCohortRepository.existsByFacilitatorAndCohortAndIsActiveTrue(facilitator, e.getCohort()))
                 .orElse(false);
     }
@@ -323,8 +323,9 @@ public class UserService {
 
         // Cohort membership is a student-only concept — Facilitators/Admins have
         // no CohortEnrollment row, so skip the lookup entirely for non-students.
+        // The cohort shown is the one in the institution this request acts in.
         if (user.hasRole(Role.STUDENT)) {
-            var enrollment = cohortEnrollmentRepository.findByStudentAndIsActiveTrue(user);
+            var enrollment = cohortEnrollmentRepository.findActiveInInstitution(user, TenantContext.institutionId());
             if (enrollment.isPresent()) {
                 cohortPublicId = enrollment.get().getCohort().getPublicId();
                 cohortName = enrollment.get().getCohort().getName();
