@@ -415,3 +415,21 @@ agreement to old text.
   check-in doesn't collect location yet, so withdrawing it changes nothing else and signs nobody out.
 - Giving or withdrawing twice (double-click, two tabs, two devices) changes nothing the second time.
   Each change is audited as `CONSENT_GIVEN` / `CONSENT_WITHDRAWN` with the type and version only.
+
+## Deleting your own account
+
+`DELETE /api/users/me {"password": "..."}` deletes the caller's account everywhere. The password is
+required again (a wrong or missing one is a 400 and changes nothing). It's refused while the person is
+the only SUPER_ADMIN of any institution, with a message saying to make someone else a super admin first.
+It's allowed while consent is withdrawn, so the web app offers it on the consent screen too.
+
+- **Removed**: name (it becomes "Deleted User"), email (replaced by a placeholder), phone and its
+  verification, institution student ID, profile image (also from storage), password, push
+  subscriptions, signed-in devices, biometric credentials, pending reset, verification and phone codes,
+  and the person's own notifications.
+- **Every session ends**: refresh tokens are revoked and deleted, the calling access token is
+  blocklisted, and any other access token is refused because the account is deleted.
+- **Kept**, on the anonymised account: attendance, submissions, enrolments, memberships, messages and
+  audit rows, so cohort statistics and the audit trail stay correct.
+- **Audited** as `DELETE` on `User`, with no personal data.
+- The old email no longer signs in.

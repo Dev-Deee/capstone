@@ -294,30 +294,6 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + publicId));
     }
 
-    /**
-     * PRD Section 18.1 — right-to-erasure via soft-delete/anonymization,
-     * never a hard delete. PII is nulled; historical records (AttendanceRecord,
-     * Submission, AuditLog) referencing this user's internal id stay intact
-     * for aggregate/audit integrity.
-     */
-    @Transactional
-    public void softDeleteAndAnonymize(UUID publicId) {
-        User user = findEntityByPublicId(publicId);
-        if (membershipService.isSoleOwnerSomewhere(user)) {
-            throw new IllegalArgumentException("You're the only super admin of an institution. "
-                    + "Make someone else a super admin there before deleting your account.");
-        }
-        user.setFirstName("Deleted");
-        user.setLastName("User");
-        user.setMiddleName(null);
-        user.setEmail("deleted-" + user.getId() + "@anonymized.local");
-        user.setPhoneNumber(null);
-        user.setPasswordHash(null);
-        user.setDeleted(true);
-        userRepository.save(user);
-        log.info("User soft-deleted and anonymized: publicId={}", publicId);
-    }
-
     private Set<Role> parseRoles(Set<String> roleStrings) {
         return roleStrings.stream()
                 .map(String::toUpperCase)

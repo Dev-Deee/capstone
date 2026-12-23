@@ -27,4 +27,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     List<RefreshToken> findByUserAndRevokedFalseAndExpiresAtAfter(User user, LocalDateTime now);
     Optional<RefreshToken> findByPublicId(UUID publicId);
     List<RefreshToken> findByUserAndUserAgentAndRevokedFalse(User user, String userAgent);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByUser(User user);
 }

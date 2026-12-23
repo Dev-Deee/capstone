@@ -29,4 +29,7 @@ public interface PhoneVerificationTokenRepository extends JpaRepository<PhoneVer
     long countByPhoneHashAndSendFailedFalseAndCreatedAtAfter(String phoneHash, LocalDateTime since);
 
     long countByIpHashAndSendFailedFalseAndCreatedAtAfter(String ipHash, LocalDateTime since);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByUser(User user);
 }

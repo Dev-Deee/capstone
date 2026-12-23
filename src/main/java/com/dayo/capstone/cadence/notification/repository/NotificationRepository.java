@@ -1,5 +1,6 @@
 package com.dayo.capstone.cadence.notification.repository;
 
+import com.dayo.capstone.cadence.user.model.User;
 import com.dayo.capstone.cadence.notification.model.Notification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,4 +49,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             + "AND n.linkPublicId = :linkPublicId AND n.readAt IS NULL")
     int markReadForLink(@Param("userId") Long userId, @Param("institutionId") Long institutionId,
                         @Param("linkPublicId") UUID linkPublicId, @Param("now") LocalDateTime now);
+
+    @org.springframework.data.jpa.repository.Modifying
+    void deleteByRecipient(User recipient);
 }
