@@ -15,11 +15,22 @@ the last one to run wins, so the order matters: it is filename order, which
 
 Main (`daa62cb`) is missing these six files. Steps 1 and 2 came before this release cycle, and
 there's no migration-tracking table to show whether production already ran them. Steps 3 to 6 are
-safe to run twice. **Steps 1 and 2 are not, once later notification types exist.** Step 1's list
-predates the messaging types, so on a database that already holds message or announcement
-notifications, step 1 fails with "check constraint … is violated by some row". It's wrapped in a
-transaction, so the failure changes nothing. That error means steps 1 and 2 already ran: go on to
-step 3, which rebuilds the full list. Don't use a script that stops at the first error for steps 1 and 2.
+safe to run twice. **Steps 1 and 2 are not, once later notification types exist.** Both only rebuild
+`notification_type_check`, and step 1's list predates the messaging types. On a database that
+already holds message or announcement notifications, step 1 fails with "check constraint … is
+violated by some row". It runs in a transaction, so the failure changes nothing.
+
+Check first. This query is read-only:
+
+```sql
+SELECT pg_get_constraintdef(oid) LIKE '%''NEW_MESSAGE''%'
+   AND pg_get_constraintdef(oid) LIKE '%''ANNOUNCEMENT_POSTED''%' AS messaging_types_listed
+FROM pg_constraint
+WHERE conrelid = 'notification'::regclass AND conname = 'notification_type_check';
+```
+
+- `t`: the messaging types are already listed. **Skip steps 1 and 2** and start at step 3.
+- `f`, or no row: run every step from step 1.
 
 ```bash
 # 1. (earlier) nudge notification types
