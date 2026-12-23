@@ -85,6 +85,19 @@ class PhoneVerificationTest extends IntegrationTestBase {
         return code.equals("000000") ? "111111" : "000000";
     }
 
+    @Autowired com.dayo.capstone.cadence.security.service.PersonalDataHasher hasher;
+    @Autowired com.dayo.capstone.cadence.security.service.JwtService jwtService;
+
+    @Test
+    void theNumberAndIpAreStoredAsKeyedHashes() throws Exception {
+        signedIn();
+        sendAndCapture();
+        var stored = tokens.findByUser(userRepository.findById(person.getId()).orElseThrow()).getFirst();
+        assertThat(stored.getPhoneHash()).isEqualTo(hasher.hash(person.getPhoneNumber()))
+                .isNotEqualTo(jwtService.hashToken(person.getPhoneNumber()));
+        assertThat(stored.getIpHash()).isNotBlank().isNotEqualTo(jwtService.hashToken("127.0.0.1"));
+    }
+
     @Test
     void theRightCodeVerifiesTheNumberAndIsNeverLogged(CapturedOutput output) throws Exception {
         signedIn();

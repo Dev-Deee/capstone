@@ -46,4 +46,19 @@ class EmailSenderConfigTest {
         assertThat(EmailSenderConfig.choose("smtp", "", "Cadence", "", "", "", T, "", smtp)).isInstanceOf(LogEmailSender.class);
         assertThat(EmailSenderConfig.choose("carrier-pigeon", "a@b.test", "Cadence", "key", "", "", T, "", smtp)).isInstanceOf(LogEmailSender.class);
     }
+
+    @Test
+    void prodRefusesTheLogProviderWhetherChosenOrFallenBackTo() {
+        org.springframework.mock.env.MockEnvironment prod = new org.springframework.mock.env.MockEnvironment();
+        prod.setActiveProfiles("prod");
+        EmailSender chosen = EmailSenderConfig.choose("log", "", "Cadence", "", "", "", T, "", smtp);
+        EmailSender fallenBack = EmailSenderConfig.choose("brevo-api", "", "Cadence", "", "", "", T, "", smtp);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> EmailSenderConfig.requireRealSenderInProd(chosen, prod))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("EMAIL_PROVIDER");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> EmailSenderConfig.requireRealSenderInProd(fallenBack, prod))
+                .isInstanceOf(IllegalStateException.class);
+        EmailSenderConfig.requireRealSenderInProd(
+                EmailSenderConfig.choose("brevo-api", "a@b.test", "Cadence", "key", "", "", T, "", smtp), prod);
+        EmailSenderConfig.requireRealSenderInProd(chosen, new org.springframework.mock.env.MockEnvironment());
+    }
 }
