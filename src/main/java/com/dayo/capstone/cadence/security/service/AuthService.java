@@ -157,7 +157,7 @@ public class AuthService {
             auditLogService.log(user.getPublicId(), user.getRoles().toString(),
                     AuditAction.LOGIN_FAILED, "User", user.getPublicId());
 
-            log.warn("Failed login attempt for identifier={}", identifier);
+            log.warn("Failed login attempt: userPublicId={}", user.getPublicId());
             throw new BadCredentialsException("Invalid credentials");
         }
 
@@ -289,8 +289,8 @@ public class AuthService {
         auditLogService.log(actorPublicId, actor.getRoles().toString(), AuditAction.UPDATE, "User", targetUserPublicId,
                 "{\"email\":\"" + oldEmail + "\"}", "{\"email\":\"" + request.getNewEmail() + "\"}");
 
-        log.info("Admin changed email: userPublicId={}, oldEmail={}, newEmail={}, reason={}",
-                targetUserPublicId, oldEmail, request.getNewEmail(), request.getReason());
+        // The addresses and the reason are in the audit log, not the application log.
+        log.info("Admin changed email: userPublicId={}, by={}", targetUserPublicId, actorPublicId);
     }
 
     @Transactional

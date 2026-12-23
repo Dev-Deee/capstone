@@ -61,13 +61,13 @@ public class SuperAdminSeeder implements ApplicationRunner {
 
         if (!membershipRepository.existsByUserAndInstitution(user, institution)) {
             membershipRepository.save(Membership.of(user, institution, EnumSet.of(Role.SUPER_ADMIN)));
-            log.info("SuperAdminSeeder: granted SUPER_ADMIN of '{}' to {}", institutionName, superAdminEmail);
+            log.info("SuperAdminSeeder: granted SUPER_ADMIN of '{}' to userPublicId={}", institutionName, user.getPublicId());
         }
 
         if (grantPlatformAdmin && !user.isPlatformAdmin()) {
             user.setPlatformAdmin(true);
             userRepository.save(user);
-            log.info("SuperAdminSeeder: granted platform admin to {}", superAdminEmail);
+            log.info("SuperAdminSeeder: granted platform admin to userPublicId={}", user.getPublicId());
         }
     }
 
@@ -94,7 +94,7 @@ public class SuperAdminSeeder implements ApplicationRunner {
         user.setAccountPending(false);
         user.setEmailVerified(true);
         User saved = userRepository.save(user);
-        log.info("SuperAdminSeeder: seeded user {}", superAdminEmail);
+        log.info("SuperAdminSeeder: seeded userPublicId={}", saved.getPublicId());
         return saved;
     }
 }

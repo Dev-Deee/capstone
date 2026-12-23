@@ -50,6 +50,7 @@ public class PhoneVerificationService {
     private final JwtService jwtService;
     private final TransactionTemplate transactions;
     private final Environment environment;
+    private final PersonalDataHasher hasher;
 
     private final boolean enabled;
     private final Duration codeTtl;
@@ -61,6 +62,7 @@ public class PhoneVerificationService {
     public PhoneVerificationService(PhoneVerificationTokenRepository tokens, UserRepository users,
                                     SmsService smsService, JwtService jwtService,
                                     TransactionTemplate transactions, Environment environment,
+                                    PersonalDataHasher hasher,
                                     @Value("${app.phone-verification.enabled:false}") boolean enabled,
                                     @Value("${app.phone-verification.code-ttl:PT10M}") Duration codeTtl,
                                     @Value("${app.phone-verification.max-attempts:5}") int maxAttempts,
@@ -73,6 +75,7 @@ public class PhoneVerificationService {
         this.jwtService = jwtService;
         this.transactions = transactions;
         this.environment = environment;
+        this.hasher = hasher;
         this.enabled = enabled;
         this.codeTtl = codeTtl;
         this.maxAttempts = maxAttempts;
@@ -209,8 +212,9 @@ public class PhoneVerificationService {
         return jwtService.hashToken(user.getPublicId() + ":" + code);
     }
 
+    // Phone numbers and IPs: keyed, so they can't be recovered by trying every number.
     private String hash(String value) {
-        return jwtService.hashToken(value);
+        return hasher.hash(value);
     }
 
     private static byte[] bytes(String s) {

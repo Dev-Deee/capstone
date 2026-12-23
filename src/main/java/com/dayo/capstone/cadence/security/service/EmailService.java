@@ -98,16 +98,16 @@ public class EmailService {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 sender.send(message);
-                log.info("Email sent: provider={}, to={}, subject={}", sender.name(), message.to(), message.subject());
+                log.info("Email sent: provider={}, subject={}", sender.name(), message.subject());
                 return;
             } catch (EmailSendException e) {
                 boolean retry = e.isRetryable() && attempt < MAX_ATTEMPTS;
-                log.error("Email send failed: provider={}, to={}, attempt={}/{}, reason={}{}",
-                        sender.name(), message.to(), attempt, MAX_ATTEMPTS, e.getMessage(), retry ? " — retrying" : "");
+                log.error("Email send failed: provider={}, subject={}, attempt={}/{}, reason={}{}",
+                        sender.name(), message.subject(), attempt, MAX_ATTEMPTS, e.getMessage(), retry ? " — retrying" : "");
                 if (!retry) return;
                 sleep(retryBackoffMs * attempt);
             } catch (RuntimeException e) {
-                log.error("Email send failed unexpectedly: provider={}, to={}", sender.name(), message.to(), e);
+                log.error("Email send failed unexpectedly: provider={}, subject={}", sender.name(), message.subject(), e);
                 return;
             }
         }

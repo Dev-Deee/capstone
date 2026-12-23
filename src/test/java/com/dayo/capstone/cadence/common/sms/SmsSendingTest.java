@@ -81,7 +81,8 @@ class SmsSendingTest {
         if (profile != null) env.setActiveProfiles(profile);
         return new PhoneVerificationService(mock(PhoneVerificationTokenRepository.class), mock(UserRepository.class),
                 new DefaultSmsService(new LogSmsSender(), SAME_THREAD, 0), mock(JwtService.class),
-                mock(TransactionTemplate.class), env, enabled, Duration.ofMinutes(10), 5, Duration.ofSeconds(60), 5, 20);
+                mock(TransactionTemplate.class), env, mock(com.dayo.capstone.cadence.security.service.PersonalDataHasher.class),
+                enabled, Duration.ofMinutes(10), 5, Duration.ofSeconds(60), 5, 20);
     }
 
     private static void invokeCheck(PhoneVerificationService s) {
