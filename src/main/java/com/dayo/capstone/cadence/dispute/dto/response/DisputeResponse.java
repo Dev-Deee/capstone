@@ -14,7 +14,8 @@ import java.util.UUID;
  *
  * itemLabel: "Mathematics" (class), "Daily check-in" or the assignment title.
  * currentValue: the record as it stands ("ABSENT" when there is no record),
- * or the grade in words.
+ * or the grade in words. gradingType and maxMarks: grade disputes only, so a
+ * reviewer can enter the corrected grade.
  */
 @Builder
 public record DisputeResponse(
@@ -32,6 +33,8 @@ public record DisputeResponse(
         String itemLabel,
         LocalDate itemDate,
         String currentValue,
+        String gradingType,
+        Integer maxMarks,
         String requestedStatus,
         String reason,
         String resolutionNote,

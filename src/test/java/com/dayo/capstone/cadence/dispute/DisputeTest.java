@@ -365,6 +365,8 @@ class DisputeTest extends IntegrationTestBase {
                 "reason", "Question 3 was marked wrong but matches the answer sheet."), tokenIn(student, inst));
         assertThat(raised.status()).isEqualTo(201);
         assertThat(raised.text("currentValue")).isEqualTo("11 out of 20");
+        assertThat(raised.text("gradingType")).isEqualTo("MARKS");
+        assertThat(raised.text("maxMarks")).isEqualTo("20");
         String id = raised.text("publicId");
         long attempts = jdbc.queryForObject("SELECT COUNT(*) FROM submission_attempt", Long.class);
 

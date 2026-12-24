@@ -541,6 +541,8 @@ public class DisputeService {
                 .itemLabel(d.getKind() == DisputeKind.DAILY_CHECK_IN ? "Daily check-in" : what(d))
                 .itemDate(itemDate(d))
                 .currentValue(currentValue(d))
+                .gradingType(d.getSubmission() != null ? d.getSubmission().getAssignment().getGradingType().name() : null)
+                .maxMarks(d.getSubmission() != null ? d.getSubmission().getAssignment().getMaxMarks() : null)
                 .requestedStatus(d.getRequestedStatus() != null ? d.getRequestedStatus().name() : null)
                 .reason(d.getReason())
                 .resolutionNote(d.getResolutionNote())
