@@ -447,6 +447,41 @@ agreement to old text.
 - Giving or withdrawing twice (double-click, two tabs, two devices) changes nothing the second time.
   Each change is audited as `CONSENT_GIVEN` / `CONSENT_WITHDRAWN` with the type and version only.
 
+## Disputes
+
+A student can ask about one of their own records: a class's attendance (also a missed class, which
+has no record), a daily check-in, or a grade once it's released and the work accepted. The web app
+calls this "Ask about this" and lists them under "My questions"; staff and the API say "dispute".
+`POST /api/disputes` takes the kind, the item, the status it should say (Present or Late; none for a
+grade) and a reason of up to 1,000 characters. It's open for `app.disputes.window-days` (14,
+`DISPUTES_WINDOW_DAYS`) after the class ended, the day's check-in closed or the grades were released,
+and only for items after the student enrolled.
+
+- **One unresolved dispute per item.** A second is a 409, also when two arrive at once: the service
+  checks under a lock on the student's membership row, and the partial unique index
+  `uq_dispute_unresolved_item` backs it up in the database.
+- **Who answers.** Facilitators see and can uphold class and grade disputes in the subjects they teach
+  in that cohort. Declining needs `MANAGE_DISPUTES` (institution-wide or for the cohort) or the
+  `SUPER_ADMIN`, and a note the student sees. A facilitator can instead pass it to an admin with a note
+  only admins see. Daily check-in disputes are for admins only. Nobody acts on their own dispute.
+- **Upholding** corrects the record through the normal override (attendance) or regrade (grade), in
+  the same transaction, with the reason "Dispute upheld". Attendance overrides made this way carry
+  `override_dispute_id` and are left out of the override-rate monitoring. Submission attempts are
+  untouched.
+- **Final.** An answer can't be reopened, and the item can't be disputed again. The student can
+  withdraw while it's open or in review, and then ask again.
+- **Notifications.** `DISPUTE_RAISED` goes in-app to the subject's facilitators, the cohort's
+  `MANAGE_DISPUTES` admins and the owners. `DISPUTE_RESOLVED` goes to the student and is an email type
+  by default; it says only that the question was answered, never the outcome.
+- **Audit.** Raise, review, pass, withdraw and the answer are audited with statuses only, never the
+  reason or the notes.
+
+Endpoints: students use `POST /api/disputes`, `GET /api/disputes/mine` and `POST /{id}/withdraw`;
+staff use `GET /api/disputes` (filters `status`, `cohortPublicId`, `kind`), `/{id}/start-review`,
+`/{id}/pass-to-admin` (`{"note"}`) and `/{id}/resolve` (`{"outcome": "UPHELD" | "NOT_UPHELD", "note",
+"correctedStatus", "score", "passed", "feedback"}`); both use `GET /api/disputes/{id}`. Existing
+databases need `docker/migrations/2026-12-27_disputes.sql`.
+
 ## Deleting your own account
 
 `DELETE /api/users/me {"password": "..."}` deletes the caller's account everywhere. The password is

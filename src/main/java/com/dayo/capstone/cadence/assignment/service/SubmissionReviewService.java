@@ -136,17 +136,30 @@ public class SubmissionReviewService {
         Submission submission = findScoped(submissionPublicId, institution);
         Assignment assignment = submission.getAssignment();
         requireReviewer(assignment, caller);
+        return toRow(applyRegrade(submission, request.getScore(), request.getPassed(), request.getFeedback(),
+                request.getReason(), caller));
+    }
+
+    /**
+     * The regrade itself, after the caller's right to make it was checked: by
+     * {@link #regrade}, or by DisputeService when a grade dispute is upheld (B2).
+     * Same rules and the same audit row. SubmissionAttempt history is untouched.
+     */
+    @Transactional
+    public Submission applyRegrade(Submission submission, java.math.BigDecimal score, Boolean passed, String newFeedback,
+                                   String reason, User caller) {
+        Assignment assignment = submission.getAssignment();
         if (submission.getStatus() != SubmissionStatus.REVIEWED) {
             throw new IllegalArgumentException("Only accepted work can be regraded");
         }
         String before = gradeJson(submission, null);
-        String feedback = request.getFeedback() != null ? blankToNull(request.getFeedback()) : submission.getFeedback();
-        applyGrade(submission, assignment, request.getScore(), request.getPassed(), feedback);
+        String feedback = newFeedback != null ? blankToNull(newFeedback) : submission.getFeedback();
+        applyGrade(submission, assignment, score, passed, feedback);
         Submission saved = submissionRepository.save(submission);
         auditLogService.log(caller.getPublicId(), primaryRole(caller), AuditAction.UPDATE, "SubmissionGrade",
-                saved.getPublicId(), before, gradeJson(saved, request.getReason().trim()));
+                saved.getPublicId(), before, gradeJson(saved, reason.trim()));
         log.info("Submission regraded: publicId={}, byPublicId={}", saved.getPublicId(), caller.getPublicId());
-        return toRow(saved);
+        return saved;
     }
 
     // More time to redo and/or one more attempt, at the facilitator's discretion.
@@ -307,7 +320,9 @@ public class SubmissionReviewService {
     }
 
     private static String primaryRole(User caller) {
-        return caller.hasRole(Role.SUPER_ADMIN) ? "SUPER_ADMIN" : "FACILITATOR";
+        // ADMIN: an admin with MANAGE_DISPUTES upholding a grade dispute (B2).
+        return caller.hasRole(Role.SUPER_ADMIN) ? "SUPER_ADMIN"
+                : caller.hasRole(Role.FACILITATOR) ? "FACILITATOR" : "ADMIN";
     }
 
     private static String blankToNull(String s) {

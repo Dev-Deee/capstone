@@ -33,5 +33,9 @@ public enum NotificationType {
     // Facilitators and reviewers: the nightly job found new attendance
     // patterns worth a look (PRD 12, "Attendance flagged"). One per recipient
     // per night; counts only, never student names.
-    AT_RISK_FLAG_RAISED
+    AT_RISK_FLAG_RAISED,
+    // B2: to reviewers when a student raises a dispute.
+    DISPUTE_RAISED,
+    // B2: to the student when it's answered. The text (and email) never says the outcome.
+    DISPUTE_RESOLVED
 }

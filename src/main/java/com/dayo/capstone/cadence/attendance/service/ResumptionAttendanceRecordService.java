@@ -283,6 +283,22 @@ public class ResumptionAttendanceRecordService {
         }
 
         User student = userService.findEntityByPublicId(studentPublicId);
+        return toResponse(applyOverride(session, student, request.getStatus(), request.getReason(),
+                caller, callerInstitution, null));
+    }
+
+    /**
+     * The override itself, after the caller's right to make it was checked: by
+     * {@link #manualOverride}, or by DisputeService when a dispute is upheld (B2).
+     * A dispute's override is marked with its id and publishes no
+     * AttendanceOverriddenEvent; the student hears once, as DISPUTE_RESOLVED.
+     */
+    @Transactional
+    public ResumptionAttendanceRecord applyOverride(ResumptionSession session, User student,
+                                                    com.dayo.capstone.cadence.attendance.enums.AttendanceStatus status, String reason,
+                                                    User caller, Institution callerInstitution, UUID disputePublicId) {
+        UUID resumptionSessionPublicId = session.getPublicId();
+        UUID studentPublicId = student.getPublicId();
         cohortEnrollmentRepository.findByStudentAndCohort(student, session.getCohort())
                 .filter(CohortEnrollment::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Student is not actively enrolled in this session's cohort"));
@@ -298,22 +314,25 @@ public class ResumptionAttendanceRecordService {
                 : "{\"status\":\"" + record.getEffectiveStatus() + "\",\"verificationMethod\":\""
                   + (record.getVerificationMethod() != null ? record.getVerificationMethod() : VerificationMethod.CODE) + "\"}";
 
-        record.setStatus(request.getStatus());
+        record.setStatus(status);
         record.setVerificationMethod(VerificationMethod.MANUAL_OVERRIDE);
-        record.setOverrideReason(request.getReason());
+        record.setOverrideReason(reason);
+        record.setOverrideDisputeId(disputePublicId);
         record.setCheckedInAt(LocalDateTime.now());
         ResumptionAttendanceRecord saved = recordRepository.save(record);
 
-        domainEvents.publish(new AttendanceOverriddenEvent(
-                callerInstitution.getId(), caller.getId(), student.getId(), AttendanceOverriddenEvent.Kind.RESUMPTION,
-                "Campus resumption", session.getResumptionDate(), saved.getEffectiveStatus().name()));
+        if (disputePublicId == null) {
+            domainEvents.publish(new AttendanceOverriddenEvent(
+                    callerInstitution.getId(), caller.getId(), student.getId(), AttendanceOverriddenEvent.Kind.RESUMPTION,
+                    "Campus resumption", session.getResumptionDate(), saved.getEffectiveStatus().name()));
+        }
         auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.OVERRIDE,
                 "ResumptionAttendanceRecord", saved.getPublicId(), beforeState,
                 "{\"status\":\"" + saved.getStatus() + "\",\"verificationMethod\":\"MANUAL_OVERRIDE\"}");
-        log.info("Resumption attendance manually overridden: sessionPublicId={}, studentPublicId={}, status={}, by={}",
-                resumptionSessionPublicId, studentPublicId, saved.getStatus(), caller.getPublicId());
+        log.info("Resumption attendance manually overridden: sessionPublicId={}, studentPublicId={}, status={}, by={}, fromDispute={}",
+                resumptionSessionPublicId, studentPublicId, saved.getStatus(), caller.getPublicId(), disputePublicId != null);
 
-        return toResponse(saved);
+        return saved;
     }
 
     private ResumptionAttendanceRecordResponse toResponse(ResumptionAttendanceRecord record) {

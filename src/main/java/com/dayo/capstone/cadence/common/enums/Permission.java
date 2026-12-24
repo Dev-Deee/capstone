@@ -17,5 +17,9 @@ public enum Permission {
     REVIEW_ATTENDANCE_OVERRIDES,
     // PRD Sections 13.3 and 14: see and act on at-risk attendance flags
     // (institution-wide, or for the granted cohorts), and be told of new ones.
-    VIEW_AT_RISK_FLAGS
+    VIEW_AT_RISK_FLAGS,
+    // B2: see, uphold and decline disputes (institution-wide, or for the
+    // granted cohorts), and be told of new ones. Facilitators uphold in their
+    // own subjects without it; declining needs it (or the super admin).
+    MANAGE_DISPUTES
 }

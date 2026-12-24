@@ -126,6 +126,39 @@ public class NotificationListener {
         }).toList());
     }
 
+    // B2: neutral wording; the student's reason stays on the dispute page.
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(com.dayo.capstone.cadence.common.event.DisputeRaisedEvent e) {
+        handle(e, () -> e.recipientIds().stream().map(id -> new Draft(
+                id, NotificationType.DISPUTE_RAISED,
+                "A student has asked about a record",
+                e.studentName() + " has asked about " + disputeWhat(e.kind(), e.what(), e.date()) + ".",
+                notifications.disputeRoute(id, e.institutionId(), e.disputePublicId()), e.disputePublicId()))
+                .toList());
+    }
+
+    // B2: says only that it was answered, never the outcome. DISPUTE_RESOLVED
+    // is an email type by default, and the email is this same title and text.
+    @Async("eventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void on(com.dayo.capstone.cadence.common.event.DisputeResolvedEvent e) {
+        handle(e, () -> List.of(new Draft(
+                e.studentId(), NotificationType.DISPUTE_RESOLVED,
+                "Your question has been answered",
+                "Your question about " + disputeWhat(e.kind(), e.what(), e.date())
+                        + " has been answered. Sign in to Cadence to see the answer.",
+                "/dashboard/student/questions/" + e.disputePublicId(), e.disputePublicId())));
+    }
+
+    private static String disputeWhat(String kind, String what, java.time.LocalDate date) {
+        return switch (kind) {
+            case "CLASS_ATTENDANCE" -> "attendance for " + what + " on " + date.format(DAY);
+            case "DAILY_CHECK_IN" -> "the daily check-in on " + date.format(DAY);
+            default -> "the grade for " + what;
+        };
+    }
+
     @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void on(InviteAcceptedEvent e) {

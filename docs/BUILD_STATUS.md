@@ -64,8 +64,9 @@ First audited 22 Dec 2026; last updated 24 Dec 2026, at the end of D2, to match 
 | Delete my own account (anonymise) | 9 | Done (#45): needs the password; refused for a sole super admin; every session ended; name, email, phone, student ID, photo, password, push, devices, biometrics, pending codes and own notifications removed; records kept; audited | Done for students and facilitators (Settings, Privacy tab) and on the consent screen (#27). Admins and super admins have no Account Settings page (A9) | Integration: AccountDeletionTest (3), LastSuperAdminTest. E2E: account-deletion (2) | `user/service/AccountDeletionService` |
 | Consent: give, withdraw, GPS consent; withdrawn people get nothing | 9, 18.1 | Done (#30, #44): `CONSENT_REQUIRED` gate, withdrawal signs out everywhere; while withdrawn, no notifications, push, notification email or invitations; essential email still sent | Done (#26): consent box, `/consent`, Privacy tab | Integration: ConsentTest (9), WithdrawnConsentMessagesTest (5). E2E: consent (2) | `consent/ConsentPolicy`, `notification/service/NotificationService.deliver` |
 | At-risk attendance flags | 4.1, 13.3, 14 | Done (#43): nightly rules (low attendance, consecutive absences, several subjects, low daily check-in), open until resolved, `stillPresent`, scoped API, notifications. The job is off by default once #46 merges (`AT_RISK_ENABLED`) | Not started: no `/dashboard/*/at-risk` pages (A9), so the notification links go nowhere | Integration: AtRiskFlagsTest (13), AtRiskJobSwitchTest (on #46) | `attendance/service/AtRiskDetectionService`, `AtRiskFlagService`, `config/AtRiskFlagJob` |
+| Disputes ("Ask about this") | 4.1, 14, 18.2, 18.8 | Done (B2): class, daily check-in and grade disputes within 14 days; one unresolved per item (service lock and partial index); facilitators uphold in their subjects, `MANAGE_DISPUTES` or the owner declines; pass to an admin; final, withdrawable; upheld goes through the override or regrade and is left out of the override rate | Not started: the screens follow B2's backend PR | Integration: DisputeTest (13), MigrationConstraintsTest | `dispute/service/DisputeService` |
 | Profile image | none | Done | Done | None found | `UserController` (validation "kept minimal for now") |
-| Not started (only named in comments, enums or unused fields) | 6.2–6.5, 6.9–6.11, 8, 10, 13.1 | Hall/GPS check-in (`ResumptionAttendanceRecord.latitude` is never set), heartbeat, device fingerprinting, guardian access (`Institution.guardianLinkageMode` and `guardianNotificationDefault` exist with no flow), feedback to admins, export, disputes, real SMS provider (only `log` exists) | | | `attendance/model/Session` header comment; `GuardianLinkageMode` |
+| Not started (only named in comments, enums or unused fields) | 6.2–6.5, 6.9–6.11, 8, 10, 13.1 | Hall/GPS check-in (`ResumptionAttendanceRecord.latitude` is never set), heartbeat, device fingerprinting, guardian access (`Institution.guardianLinkageMode` and `guardianNotificationDefault` exist with no flow), feedback to admins, export, real SMS provider (only `log` exists) | | | `attendance/model/Session` header comment; `GuardianLinkageMode` |
 
 ## Scheduled jobs (`@EnableScheduling` in `CadenceApplication`)
 
@@ -134,7 +135,11 @@ Where they disagree, the code follows the decisions file. Known mismatches, besi
 3. **WebAuthn capability re-check at login (6.12, 18.2).** Not done; capability is set once.
 4. **Biometric scope.** Per device, not per user.
 5. **Notification channels (12).** Email is live, and Web Push exists, which neither document mentions.
-6. **GPS and confidence scoring (6.2–6.5).** Deferred; the columns exist and nothing sets them.
+6. **GPS and confidence scoring (6.2–6.5).** Deferred; the columns exist and nothing sets them. **Whoever builds the GPS purge must skip records with open disputes**: a record whose student has
+   an unresolved (open or in review) dispute about it keeps its location data until the dispute is
+   answered or withdrawn. Location is stored on daily check-ins (`ResumptionAttendanceRecord`);
+   `DisputeRepository.hasUnresolvedForDailyCheckIn(resumptionSessionId, studentId)` answers it, and
+   `hasUnresolvedForClass(sessionId, studentId)` does the same for class records (B2).
 7. **Guardian consent per institution (5, 8).** Fields exist and are unused; the decision is pending.
 
 Where the PRD and the code differ and the decisions file says nothing:

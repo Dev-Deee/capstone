@@ -49,6 +49,16 @@ class MigrationConstraintsTest {
                 .isEqualTo(names(Permission.values()));
     }
 
+    // B2: the database layer of "one unresolved dispute per item". H2 has no
+    // partial indexes, so the integration tests can't run it; this checks the
+    // migration has it, and the B2 PR shows it refusing a second row on Postgres.
+    @Test
+    void theDisputesMigrationAllowsOneUnresolvedDisputePerItem() throws IOException {
+        String sql = Files.readString(MIGRATIONS.resolve("2026-12-27_disputes.sql")).replaceAll("\\s+", " ");
+        assertThat(sql).contains("CREATE UNIQUE INDEX IF NOT EXISTS uq_dispute_unresolved_item ON dispute (item_key) "
+                + "WHERE status IN ('OPEN', 'IN_REVIEW');");
+    }
+
     private static Set<String> names(Enum<?>[] values) {
         return Arrays.stream(values).map(Enum::name).collect(Collectors.toCollection(TreeSet::new));
     }
