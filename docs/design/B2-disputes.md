@@ -1,6 +1,23 @@
 # B2: Disputes (design brief)
 
-Status: **proposed, waiting for "approved: B2"**. Based on develop `7e63535`. Nothing here is built yet.
+Status: **approved 24 Dec 2026**, with the answers below. Based on develop `7e63535`.
+
+> **Decisions (Dayo, "approved: B2"):**
+> 1. What can be disputed: as proposed (class attendance, daily check-in, released grades).
+> 2. 14 days, as the setting `app.disputes.window-days`.
+> 3. Facilitators can uphold in their own subjects. **Only `MANAGE_DISPUTES` holders and the super admin can decline.** Facilitators also get **"Pass to an admin"**, with a note that only admins can see.
+> 4. Final, no appeal. The student can withdraw while it's open.
+> 5. As proposed: the student sees the outcome and the note; the note is required when it's not upheld.
+> 6. `DISPUTE_RESOLVED` is added to the default email types. **The email says only that it was answered, never the outcome.**
+> 7. Students see "Ask about this" and "My questions". Staff screens and the API say "dispute".
+>
+> **Additions:**
+> - Overrides made by an upheld dispute are marked, and **left out of A4's override rate**, with a test.
+> - One open dispute per item is enforced **in application code as well as** by the migration's partial index. The PR says which layer each test covers.
+> - Migration `2026-12-27_disputes.sql`, after `2026-12-26_at-risk-flags.sql`, is release step 8.
+> - `BUILD_STATUS.md` notes that whoever builds the GPS purge must skip records with open disputes.
+>
+> Where the text below differs, these decisions win.
 
 A dispute is a student saying "this record about me is wrong", and a named person answering it. Under the proposal, it changes nothing by itself. Any change still goes through the existing override and regrade paths, so the audit trail stays the one that already exists.
 
