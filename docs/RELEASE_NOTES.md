@@ -93,14 +93,14 @@ These are already documented in the README and still apply:
 - The platform console shows pending and suspended separately (frontend #23).
 - People must agree to the privacy notice to create an account, and can withdraw it (#30, frontend #26). Accounts that joined through a staff invite are asked at their next sign-in.
 - People who withdrew consent get no notifications, push, notification email or invitations; they stay on rosters and their records are kept (#44).
-- Anyone can delete their own account from Account Settings or the consent screen, with their password (#45, frontend #27). Admins and super admins have no Account Settings page yet, so for now they can only delete through the API.
+- Anyone can delete their own account from Account Settings or the consent screen, with their password (#45, frontend #27). Admins and super admins delete theirs from their Account Settings page (frontend #33).
 - Students can ask about a class's attendance, a daily check-in or a released grade for 14 days (`DISPUTES_WINDOW_DAYS`), and staff answer (B2). Admins need the new `MANAGE_DISPUTES` permission to see and decline disputes; give it to the admin roles that should. `DISPUTE_RESOLVED` joins the default email types, so if production sets `NOTIFICATION_EMAIL_TYPES` itself, add it there. The email says only that the question was answered.
-- At-risk attendance flags exist in the backend (#43), but the nightly detection is off (`AT_RISK_ENABLED`) until the screens are built.
+- At-risk attendance flags exist in the backend (#43) and their pages in the web app (frontend #30). The nightly detection still ships off (`AT_RISK_ENABLED=false`); turn it on when you decide to.
 
-### Notifications whose page isn't built yet
+### Notifications whose page needs the new frontend
 
-- **Override review flags** (`OVERRIDE_REVIEW_FLAGGED`, #36). They're sent when a facilitator's override rate passes the review level, to the institution's owners or the admins holding the review permission. They link to `/dashboard/super-admin/override-reviews/{id}` or `/dashboard/admin/override-reviews/{id}`, but **the web app has no such page in this release**. The flag can be read through the API (`/api/attendance/override-flags`; flags routed to the platform admins are at `/api/platform/override-flags`), and the notification text still says what happened. Nothing is turned off: there's no switch, and these flags are rare. The page is planned in A9.
-- **At-risk flags** (`AT_RISK_FLAG_RAISED`, #43) link to `/dashboard/*/at-risk`, which isn't built either. That's why the nightly job ships off (above).
+- **Override review flags** (`OVERRIDE_REVIEW_FLAGGED`, #36) and **at-risk flags** (`AT_RISK_FLAG_RAISED`, #43) link to pages that are on frontend develop (#34, #30). Release the frontend with the backend, or those links lead nowhere.
+- **Disputes** (`DISPUTE_RAISED`, `DISPUTE_RESOLVED`) link to `/dashboard/*/disputes/{id}` and `/dashboard/student/questions/{id}` (frontend #35). The same applies.
 
 ## 4. After the release
 
