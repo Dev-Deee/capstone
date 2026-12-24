@@ -69,7 +69,7 @@ public class NotificationService {
 
     public NotificationService(NotificationRepository repository, MembershipRepository membershipRepository,
                                UserRepository userRepository, JdbcTemplate jdbc, EmailService emailService, PushService pushService,
-                               @Value("${app.notifications.email-types:ATTENDANCE_OVERRIDDEN,SUBMISSION_SENT_BACK,ASSIGNMENT_DUE_SOON,ASSIGNMENT_OVERDUE,REDO_DUE_SOON}") String emailTypes) {
+                               @Value("${app.notifications.email-types:ATTENDANCE_OVERRIDDEN,SUBMISSION_SENT_BACK,ASSIGNMENT_DUE_SOON,ASSIGNMENT_OVERDUE,REDO_DUE_SOON,DISPUTE_RESOLVED}") String emailTypes) {
         this.repository = repository;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
@@ -151,6 +151,15 @@ public class NotificationService {
     public String overrideReviewRoute(Long viewerId, Long institutionId, UUID flagPublicId) {
         return (isOwner(viewerId, institutionId) ? "/dashboard/super-admin" : "/dashboard/admin")
                 + "/override-reviews/" + flagPublicId;
+    }
+
+    // Where a reviewer opens a dispute (B2): owners and admins in their area,
+    // facilitators in theirs.
+    public String disputeRoute(Long viewerId, Long institutionId, UUID disputePublicId) {
+        var roles = membershipRepository.findReachableRoles(viewerId, institutionId);
+        String area = roles.contains(com.dayo.capstone.cadence.user.enums.Role.SUPER_ADMIN) ? "super-admin"
+                : roles.contains(com.dayo.capstone.cadence.user.enums.Role.ADMIN) ? "admin" : "facilitator";
+        return "/dashboard/" + area + "/disputes/" + disputePublicId;
     }
 
     // Where a recipient opens the at-risk attendance flags (PRD 13.3): owners and

@@ -53,4 +53,11 @@ public class  AttendanceRecord extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "overridden_by")
     private User overriddenBy;
+
+    // B2: set when this override was made by upholding a dispute (the dispute's
+    // publicId), cleared by any later ordinary override. Override-rate
+    // monitoring (A4) leaves these out: the facilitator corrected a record
+    // because the student asked, not on their own initiative.
+    @Column(name = "override_dispute_id")
+    private java.util.UUID overrideDisputeId;
 }

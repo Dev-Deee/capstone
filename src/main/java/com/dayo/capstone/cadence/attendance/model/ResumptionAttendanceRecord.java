@@ -58,4 +58,9 @@ public class ResumptionAttendanceRecord extends BaseEntity {
     public AttendanceStatus getEffectiveStatus() {
         return status != null ? status : AttendanceStatus.PRESENT;
     }
+
+    // B2: set when this override was made by upholding a dispute (the dispute's
+    // publicId), cleared by any later ordinary override.
+    @Column(name = "override_dispute_id")
+    private java.util.UUID overrideDisputeId;
 }

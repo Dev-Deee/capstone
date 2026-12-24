@@ -13,7 +13,7 @@ safe to run twice. Several of them rebuild the same constraint (`notification_ty
 the last one to run wins, so the order matters: it is filename order, which
 `MigrationConstraintsTest` checks.
 
-Main (`daa62cb`) is missing these seven files. Steps 1 and 2 came before this release cycle, and
+Main (`daa62cb`) is missing these eight files. Steps 1 and 2 came before this release cycle, and
 there's no migration-tracking table to show whether production already ran them. Steps 3 to 6 are
 safe to run twice. **Steps 1 and 2 are not, once later notification types exist.** Both only rebuild
 `notification_type_check`, and step 1's list predates the messaging types. On a database that
@@ -51,6 +51,11 @@ psql ... < docker/migrations/2026-12-25_consent.sql
 #    AT_RISK_FLAG_RAISED (B1). Rebuilds both constraints again, so it must come after step 5.
 #    No rows change; the attendance_flag table is created by the backend on start.
 psql ... < docker/migrations/2026-12-26_at-risk-flags.sql
+# 8. disputes: new permission MANAGE_DISPUTES and notification types DISPUTE_RAISED and
+#    DISPUTE_RESOLVED; the dispute table and its one-open-dispute-per-item partial index;
+#    override_dispute_id on both attendance tables (B2). Rebuilds both constraints again, so it
+#    must come after step 7. No existing rows change.
+psql ... < docker/migrations/2026-12-27_disputes.sql
 ```
 
 Before step 1, back up the database. After step 5, record the two numbers it prints. Rows it
@@ -89,6 +94,7 @@ These are already documented in the README and still apply:
 - People must agree to the privacy notice to create an account, and can withdraw it (#30, frontend #26). Accounts that joined through a staff invite are asked at their next sign-in.
 - People who withdrew consent get no notifications, push, notification email or invitations; they stay on rosters and their records are kept (#44).
 - Anyone can delete their own account from Account Settings or the consent screen, with their password (#45, frontend #27). Admins and super admins have no Account Settings page yet, so for now they can only delete through the API.
+- Students can ask about a class's attendance, a daily check-in or a released grade for 14 days (`DISPUTES_WINDOW_DAYS`), and staff answer (B2). Admins need the new `MANAGE_DISPUTES` permission to see and decline disputes; give it to the admin roles that should. `DISPUTE_RESOLVED` joins the default email types, so if production sets `NOTIFICATION_EMAIL_TYPES` itself, add it there. The email says only that the question was answered.
 - At-risk attendance flags exist in the backend (#43), but the nightly detection is off (`AT_RISK_ENABLED`) until the screens are built.
 
 ### Notifications whose page isn't built yet

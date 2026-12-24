@@ -21,9 +21,10 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     // PRD Section 6.6 override rate, per cohort: [cohortId, records, own overrides] for
     // one facilitator's own class sessions at one institution since {@code since}.
     // Only the facilitator's own overrides count; resumption records are a different table.
+    // Overrides made by upholding a dispute (B2) still count as records, not as overrides.
     @org.springframework.data.jpa.repository.Query("SELECT s.cohort.id, COUNT(r), "
             + "SUM(CASE WHEN r.verificationMethod = com.dayo.capstone.cadence.attendance.enums.VerificationMethod.MANUAL_OVERRIDE "
-            + "AND ob.id = :facilitatorId THEN 1 ELSE 0 END) "
+            + "AND ob.id = :facilitatorId AND r.overrideDisputeId IS NULL THEN 1 ELSE 0 END) "
             + "FROM AttendanceRecord r JOIN r.session s LEFT JOIN r.overriddenBy ob WHERE s.facilitator.id = :facilitatorId "
             + "AND s.cohort.institution.id = :institutionId AND r.submittedAt >= :since GROUP BY s.cohort.id")
     java.util.List<Object[]> overrideFiguresByCohort(

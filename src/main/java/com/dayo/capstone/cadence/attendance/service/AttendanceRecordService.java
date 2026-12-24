@@ -166,6 +166,24 @@ public class AttendanceRecordService {
         }
 
         User student = userService.findEntityByPublicId(studentPublicId);
+        return toResponse(applyOverride(session, student, request.getStatus(), request.getReason(),
+                caller, callerInstitution, null));
+    }
+
+    /**
+     * The override itself, after the caller's right to make it was checked:
+     * by {@link #manualOverride}, or by DisputeService when a dispute is upheld
+     * (B2). Same record change and the same OVERRIDE audit row either way. An
+     * override from a dispute is marked with the dispute's id, which A4's
+     * override rate leaves out, and publishes no AttendanceOverriddenEvent: the
+     * student hears about it once, as DISPUTE_RESOLVED, whose email never says
+     * the outcome.
+     */
+    @Transactional
+    public AttendanceRecord applyOverride(Session session, User student, com.dayo.capstone.cadence.attendance.enums.AttendanceStatus status,
+                                          String reason, User caller, Institution callerInstitution, UUID disputePublicId) {
+        UUID sessionPublicId = session.getPublicId();
+        UUID studentPublicId = student.getPublicId();
         cohortEnrollmentRepository.findByStudentAndCohort(student, session.getCohort())
                 .filter(CohortEnrollment::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Student is not actively enrolled in this session's cohort"));
@@ -180,23 +198,26 @@ public class AttendanceRecordService {
         String beforeState = record.getStatus() == null ? null
                 : "{\"status\":\"" + record.getStatus() + "\",\"verificationMethod\":\"" + record.getVerificationMethod() + "\"}";
 
-        record.setStatus(request.getStatus());
+        record.setStatus(status);
         record.setVerificationMethod(VerificationMethod.MANUAL_OVERRIDE);
-        record.setOverrideReason(request.getReason());
+        record.setOverrideReason(reason);
         record.setOverriddenBy(caller);
+        record.setOverrideDisputeId(disputePublicId);
         record.setSubmittedAt(LocalDateTime.now());
         AttendanceRecord saved = attendanceRecordRepository.save(record);
 
-        domainEvents.publish(new AttendanceOverriddenEvent(
-                callerInstitution.getId(), caller.getId(), student.getId(), AttendanceOverriddenEvent.Kind.CLASS,
-                session.getSubject().getName(), session.getCreatedAt().toLocalDate(), saved.getStatus().name()));
+        if (disputePublicId == null) {
+            domainEvents.publish(new AttendanceOverriddenEvent(
+                    callerInstitution.getId(), caller.getId(), student.getId(), AttendanceOverriddenEvent.Kind.CLASS,
+                    session.getSubject().getName(), session.getCreatedAt().toLocalDate(), saved.getStatus().name()));
+        }
         auditLogService.log(caller.getPublicId(), caller.getRoles().toString(), AuditAction.OVERRIDE,
                 "AttendanceRecord", saved.getPublicId(), beforeState,
                 "{\"status\":\"" + saved.getStatus() + "\",\"verificationMethod\":\"MANUAL_OVERRIDE\"}");
-        log.info("Attendance manually overridden: sessionPublicId={}, studentPublicId={}, status={}, by={}",
-                sessionPublicId, studentPublicId, saved.getStatus(), caller.getPublicId());
+        log.info("Attendance manually overridden: sessionPublicId={}, studentPublicId={}, status={}, by={}, fromDispute={}",
+                sessionPublicId, studentPublicId, saved.getStatus(), caller.getPublicId(), disputePublicId != null);
 
-        return toResponse(saved);
+        return saved;
     }
 
     // The student's own class-session history: the facilitator roster's left join
