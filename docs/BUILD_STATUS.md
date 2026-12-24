@@ -1,15 +1,20 @@
 # Cadence build status
 
-First audited 22 Dec 2026; last updated 23 Dec 2026, at the end of B1, A3 and A6, to match develop. Evidence is code and tests only. Docs, the README and memory are not used as evidence.
+First audited 22 Dec 2026; last updated 24 Dec 2026, at the end of D2, to match develop. Evidence is code and tests only. Docs, the README and memory are not used as evidence.
 
-- **Backend:** `capstone` develop at `379aa35`.
-- **Frontend:** `capstone_frontend` develop at `2e07b58`.
+- **Backend:** `capstone` develop at `7e63535`.
+- **Frontend:** `capstone_frontend` develop at `e1e6b97`.
 - **End-to-end tests:** on frontend develop since #20 (`e2e/`).
+
+**What changed in D2** (design system), all merged into frontend develop:
+- frontend #28: the Calm blue tokens (colour, radius, elevation, motion) as CSS variables with dark values, and `docs/design/design-system.md` with the rules. No existing screen changed (compiled CSS: nothing removed).
+- frontend #29: `components/ds/` (buttons, fields, choices, card, badge, tabs, table, dropdown, dialog, toast, banner, empty state, skeleton, page header, app shell with the phone drawer) and a `/design` page that exists only in development (404 in production builds). Screens move onto it in A9 and D3 to D4.
+- Backend: #46 (at-risk job off by default, `AT_RISK_ENABLED`) and #47 (this file at the end of B1, A3 and A6).
 
 **What changed in B1, A3 and A6**, all merged into develop:
 - **Backend:**
   - #30 (with frontend #26): consent on every path, withdrawal, GPS consent, audited.
-  - #43: B1 at-risk attendance flags (API and nightly job). The job is to ship off until the screens exist (#46, open).
+  - #43: B1 at-risk attendance flags (API and nightly job). The job is off by default until the screens exist (#46).
   - #44: A3, nothing is sent to people who withdrew consent.
   - #45 (with frontend #27): A6, self-deletion with the password, every session ended, devices and biometrics removed.
   - #38, #39, #40, #41: audit actions, small fixes, personal data out of logs, HMAC hashes.
