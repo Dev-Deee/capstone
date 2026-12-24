@@ -1,6 +1,6 @@
 # Release notes: next release (develop to main)
 
-Written 23 Dec 2026 against develop `62d2ed3`. Nothing here has been released. Production is
+Written 23 Dec 2026, last updated against develop `379aa35`. Nothing here has been released. Production is
 not touched until the release is approved. The release order from earlier notes still holds:
 backend to main, check it, then frontend to main. Never the frontend first.
 
@@ -71,6 +71,7 @@ marked: never in the repo, chat or logs.
 | `PII_HASH_SECRET` | random, **at least 32 characters**. **Secret.** | Key for the HMAC hashes of phone numbers and IPs (#40). The `prod` profile won't start without it. Keep it stable: changing it restarts the daily phone-code limits. Generate it with `openssl rand -base64 48`. |
 | `EMAIL_PROVIDER` | a real provider: `smtp`, `brevo-api`, `resend-api` or `mailjet-api`, plus the variables that provider needs (README, Email section) | The `prod` profile refuses the `log` provider, whether it was chosen or fell back because a setting was missing (#40). |
 | `CONSENT_VERSION` | `v1` (default) | The privacy notice's version (#30). Raise it together with the notice text in the web app: everyone who agreed to an older version is asked again. |
+| `AT_RISK_ENABLED` | `false` (default). **Leave it off for this release.** | Turns on the nightly at-risk detection (B1). While it's off the job isn't scheduled, no flags are raised and nobody is notified. Turn it on only once the web app has the at-risk screens; until then its notifications would link to pages that don't exist. The flags API works either way and stays empty. |
 
 These are already documented in the README and still apply:
 - The existing secrets: database, JWT and the seeded admins.
@@ -85,6 +86,15 @@ These are already documented in the README and still apply:
 - Admins can see and remove facilitator assignments (#32).
 - Facilitators' override rates are monitored, and review flags go to the owner or the platform admins (#36).
 - The platform console shows pending and suspended separately (frontend #23).
+- People must agree to the privacy notice to create an account, and can withdraw it (#30, frontend #26). Accounts that joined through a staff invite are asked at their next sign-in.
+- People who withdrew consent get no notifications, push, notification email or invitations; they stay on rosters and their records are kept (#44).
+- Anyone can delete their own account from Account Settings or the consent screen, with their password (#45, frontend #27). Admins and super admins have no Account Settings page yet, so for now they can only delete through the API.
+- At-risk attendance flags exist in the backend (#43), but the nightly detection is off (`AT_RISK_ENABLED`) until the screens are built.
+
+### Notifications whose page isn't built yet
+
+- **Override review flags** (`OVERRIDE_REVIEW_FLAGGED`, #36). They're sent when a facilitator's override rate passes the review level, to the institution's owners or the admins holding the review permission. They link to `/dashboard/super-admin/override-reviews/{id}` or `/dashboard/admin/override-reviews/{id}`, but **the web app has no such page in this release**. The flag can be read through the API (`/api/attendance/override-flags`; flags routed to the platform admins are at `/api/platform/override-flags`), and the notification text still says what happened. Nothing is turned off: there's no switch, and these flags are rare. The page is planned in A9.
+- **At-risk flags** (`AT_RISK_FLAG_RAISED`, #43) link to `/dashboard/*/at-risk`, which isn't built either. That's why the nightly job ships off (above).
 
 ## 4. After the release
 

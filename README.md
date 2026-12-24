@@ -128,7 +128,8 @@ Adding one: create the event in `common.event`, publish it from the service afte
 
 ### At-risk attendance flags
 
-`AtRiskFlagJob` runs nightly (`app.at-risk.cron`, default 02:30) and applies fixed rules (PRD 13.3, 14) to
+`AtRiskFlagJob` runs nightly (`app.at-risk.cron`, default 02:30) **only when `AT_RISK_ENABLED=true`**
+(`app.at-risk.enabled`, default off: turn it on once the web app has the at-risk screens). It applies fixed rules (PRD 13.3, 14) to
 every active enrolment of a student who hasn't withdrawn consent. Window: the last `app.at-risk.window-days`
 (28). Only class sessions that have ended (closed, or past their expiry) and started after the student
 enrolled count. Pending fingerprint check-ins count neither way; no record or `ABSENT` is a miss.
