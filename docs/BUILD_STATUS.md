@@ -73,7 +73,7 @@ First audited 22 Dec 2026; last updated 23 Dec 2026, at the end of B1, A3 and A6
 | `config/AssignmentNudgeJob.sendReviewDigest` | `app.nudges.digest-cron`, default 08:00 daily | facilitator digest of work waiting for review |
 | `security/config/TokenCleanupJob.purgeExpiredTokens` | 03:00 daily | deletes expired tokens |
 | `notification/config/NotificationCleanupJob.purgeReadNotifications` | 03:30 daily | deletes old read notifications |
-| `config/AtRiskFlagJob.run` | `app.at-risk.cron`, default 02:30 daily; only when `AT_RISK_ENABLED=true` (from #46; on develop it still runs) | raises and re-checks at-risk attendance flags |
+| `config/AtRiskFlagJob.run` | `app.at-risk.cron`, default 02:30 daily; only when `AT_RISK_ENABLED=true`, off by default (#46) | raises and re-checks at-risk attendance flags |
 
 The test properties turn both nudge schedules and the at-risk schedule off (`-`).
 
